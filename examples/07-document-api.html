@@ -232,7 +232,7 @@
     <div class="hero">
       <a href="index.html">← 返回示例列表</a>
       <h1>07 DocumentApi</h1>
-      <p>这个示例聚焦展示宿主如何取回编辑中的画板内容。你可以先载入一份演示文件，再在 iframe 内继续编辑，随后回到宿主侧读取当前内容，确认拿到的是最新的结构化数据。</p>
+      <p>加载演示内容或导入本地 .algeo / .json 文件，在内嵌画板中编辑后，通过 DocumentApi 读取实时内容。</p>
     </div>
 
     <div class="layout">
@@ -249,11 +249,13 @@
       <div class="sidebar">
         <section class="card section">
           <h2>Document 操作</h2>
-          <p>宿主通过 SDK 先注入一份演示内容，再主动读取当前画板状态。这样无论用户在 iframe 里如何继续编辑，宿主都能拿到最新数据，用于同步、调试或后续处理。</p>
+          <p>使用 document.loadContent() 加载内容，使用 document.getContent() 读取当前画板。</p>
           <div class="button-row">
+            <button class="secondary" id="importFileBtn">导入本地文件</button>
             <button class="primary" id="loadDemoBtn">加载演示内容</button>
             <button class="primary" id="getContentBtn">读取实时内容</button>
           </div>
+          <input type="file" id="fileInput" accept=".algeo,.json,application/json" hidden>
           <div class="status" id="status">等待初始化...</div>
         </section>
 
@@ -282,6 +284,8 @@
     const snapshot = document.getElementById('snapshot');
     const recreateBtn = document.getElementById('recreateBtn');
     const loadDemoBtn = document.getElementById('loadDemoBtn');
+    const importFileBtn = document.getElementById('importFileBtn');
+    const fileInput = document.getElementById('fileInput');
     const getContentBtn = document.getElementById('getContentBtn');
 
     let editor = null;
@@ -604,6 +608,38 @@
       } catch (error) {
         setStatus('loadContent 失败\n' + (error.message || String(error)));
         log('document.loadContent failed', { message: error.message || String(error) });
+      }
+    });
+
+    importFileBtn.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+
+      fileInput.value = '';
+      importFileBtn.disabled = true;
+      setStatus('正在导入 ' + file.name + '…');
+      try {
+        const instance = getEditor();
+        const text = await file.text();
+        let content;
+        try {
+          content = JSON.parse(text);
+        } catch {
+          throw new Error('文件不是有效的 JSON 内容');
+        }
+
+        await instance.document.loadContent(content);
+        showSnapshot(content);
+        setStatus('已导入本地文件\n' + file.name);
+        log('document.loadContent', { fileName: file.name });
+      } catch (error) {
+        const message = error.message || String(error);
+        setStatus('导入本地文件失败\n' + message);
+        log('document.loadContent failed', { fileName: file.name, message });
+      } finally {
+        importFileBtn.disabled = false;
       }
     });
 
