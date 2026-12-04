@@ -1,5 +1,4 @@
 import { EmbeddedTarget } from './embedded-target';
-import { convertToLatest } from '@dajiaoai/algeo-protocol';
 import {
   AlgeoError,
   EMBED_ERROR_CODES,
@@ -10,8 +9,7 @@ import {
   type EmbeddedPresentationEventListenerMap,
   type EmbeddedPresentationEventMap,
   type EmbeddedPresentationEventName,
-  type FileContentAny,
-  type FileContentLatest,
+  type FileContentInput,
   type GetSlideCountResult,
   type LoadFileResult,
   type LoadShareByIdResult,
@@ -30,9 +28,6 @@ export class EmbeddedPresentation extends EmbeddedTarget<
 > {
   readonly mode: PresentationModeApi;
 
-  private currentContent?: FileContentLatest;
-  private currentSlideIndex = 0;
-  private slideCount = 0;
   private appId = '';
   private whitelistCheck?: Promise<void>;
   private whitelistError?: AlgeoError;
@@ -158,39 +153,22 @@ export class EmbeddedPresentation extends EmbeddedTarget<
 
   async loadShareById(id: string): Promise<LoadShareByIdResult> {
     await this.ensureWhitelistAccess('loadShareById');
-    const result = await this.post<LoadShareByIdResult>('loadShareById', {
-      id,
-    });
-    this.currentContent = undefined;
-    this.currentSlideIndex = 0;
-    this.slideCount = 0;
-    return result;
+    return this.post<LoadShareByIdResult>('loadShareById', { id });
   }
 
-  async loadFile(content: FileContentAny): Promise<LoadFileResult> {
+  async loadFile(content: FileContentInput): Promise<LoadFileResult> {
     await this.ensureWhitelistAccess('loadFile');
-    const latestContent = convertToLatest(content);
-    const result = await this.post<LoadFileResult>('loadContent', {
-      content: latestContent,
-    });
-    this.currentContent = latestContent;
-    this.currentSlideIndex = 0;
-    this.slideCount = latestContent.slides.length;
-    return result;
+    return this.post<LoadFileResult>('loadContent', { content });
   }
 
   async switchSlide(index: number): Promise<SwitchSlideResult> {
     await this.ensureWhitelistAccess('switchSlide');
-    const result = await this.post<SwitchSlideResult>('switchSlide', { index });
-    this.currentSlideIndex = index;
-    return result;
+    return this.post<SwitchSlideResult>('switchSlide', { index });
   }
 
   async getSlideCount(): Promise<GetSlideCountResult> {
     await this.ensureWhitelistAccess('getSlideCount');
-    const result = await this.post<GetSlideCountResult>('getSlideCount', {});
-    this.slideCount = result.count;
-    return result;
+    return this.post<GetSlideCountResult>('getSlideCount', {});
   }
 
   async repl(command: string): Promise<ReplResult> {

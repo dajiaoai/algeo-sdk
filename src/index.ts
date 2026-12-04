@@ -1,9 +1,23 @@
+import { convertToLatest as convertProtocolContentToLatest } from '@dajiaoai/algeo-protocol';
+
 export { AlgeoError, EMBED_ERROR_CODES, VERSION } from './shared';
 export type {
   FileContentAny,
   FileContentLatest,
 } from '@dajiaoai/algeo-protocol';
-export { convertToLatest } from '@dajiaoai/algeo-protocol';
+
+let hasWarnedAboutConvertToLatest = false;
+
+/** @deprecated The iframe handles file migration when content is loaded. */
+export const convertToLatest: typeof convertProtocolContentToLatest = (content) => {
+  if (!hasWarnedAboutConvertToLatest) {
+    hasWarnedAboutConvertToLatest = true;
+    console.warn(
+      '[Algeo SDK] convertToLatest is deprecated. The iframe handles file migration when content is loaded.',
+    );
+  }
+  return convertProtocolContentToLatest(content);
+};
 
 export type {
   AiApi,
@@ -28,6 +42,7 @@ export type {
   AlgeoPresentationUiConfig,
   ContentChangeEvent,
   DocumentApi,
+  FileContentInput,
   EmbeddedEditorEventListenerMap,
   EmbeddedEditorEventMap,
   EmbeddedEditorEventName,

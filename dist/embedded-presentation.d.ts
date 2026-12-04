@@ -1,10 +1,7 @@
 import { EmbeddedTarget } from './embedded-target';
-import { AlgeoError, type AlgeoPresentationCreateOptions, type EmbeddedPresentationEventListenerMap, type EmbeddedPresentationEventMap, type EmbeddedPresentationEventName, type FileContentAny, type GetSlideCountResult, type LoadFileResult, type LoadShareByIdResult, type PresentationModeApi, type ReplResult, type SwitchSlideResult } from './shared';
+import { AlgeoError, type AlgeoPresentationCreateOptions, type EmbeddedPresentationEventListenerMap, type EmbeddedPresentationEventMap, type EmbeddedPresentationEventName, type FileContentInput, type GetSlideCountResult, type LoadFileResult, type LoadShareByIdResult, type PresentationModeApi, type ReplResult, type SwitchSlideResult } from './shared';
 export declare class EmbeddedPresentation extends EmbeddedTarget<EmbeddedPresentationEventMap, EmbeddedPresentationEventName, EmbeddedPresentationEventListenerMap> {
     readonly mode: PresentationModeApi;
-    private currentContent?;
-    private currentSlideIndex;
-    private slideCount;
     private appId;
     private whitelistCheck?;
     private whitelistError?;
@@ -16,7 +13,7 @@ export declare class EmbeddedPresentation extends EmbeddedTarget<EmbeddedPresent
     private checkWhitelist;
     private ensureWhitelistAccess;
     loadShareById(id: string): Promise<LoadShareByIdResult>;
-    loadFile(content: FileContentAny): Promise<LoadFileResult>;
+    loadFile(content: FileContentInput): Promise<LoadFileResult>;
     switchSlide(index: number): Promise<SwitchSlideResult>;
     getSlideCount(): Promise<GetSlideCountResult>;
     repl(command: string): Promise<ReplResult>;

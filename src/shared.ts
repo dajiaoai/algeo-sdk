@@ -16,6 +16,9 @@ export const VERSION = '__ALGEO_SDK_VERSION__';
 
 /** 从协议层 re-export，供外部使用 */
 export type { FileContentAny, FileContentLatest, AlgeoErrorPayload };
+
+/** Project data forwarded to the iframe for version detection and validation. */
+export type FileContentInput = object;
 export type {
   AiRawSseEventV1,
   AiResponseRecordV1,
@@ -157,7 +160,7 @@ export type AlgeoEditorSaveResult =
 export interface AlgeoEditorCreateOptions {
   auth?: AlgeoEditorAuthOptions;
   shareId?: string;
-  initialContent?: FileContentAny;
+  initialContent?: FileContentInput;
   /** 空白画板模式，默认 2d。初始化优先级：initialContent > shareId > 空白画板。 */
   initialMode?: '2d' | '3d';
   ui?: AlgeoEditorUiConfig;
@@ -609,7 +612,7 @@ export interface GetHistoryStateResult {
 }
 
 export interface DocumentApi {
-  loadContent(content: FileContentAny): Promise<void>;
+  loadContent(content: FileContentInput): Promise<void>;
   getContent(): Promise<FileContentLatest>;
 }
 

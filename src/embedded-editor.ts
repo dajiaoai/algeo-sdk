@@ -1,9 +1,6 @@
 import { executeMasterTemplateCallback } from './master-templates';
 import { EmbeddedTarget } from './embedded-target';
-import {
-  convertToLatest,
-  safeParseAiStreamEventV1,
-} from '@dajiaoai/algeo-protocol';
+import { safeParseAiStreamEventV1 } from '@dajiaoai/algeo-protocol';
 import {
   AlgeoError,
   isLocalFileHost,
@@ -38,7 +35,7 @@ import {
   type ExportLatexResult,
   type ExportSlideImageOptions,
   type ExportSlideImageResult,
-  type FileContentAny,
+  type FileContentInput,
   type FileContentLatest,
   type GetContentResult,
   type GetViewBoundsResult,
@@ -81,7 +78,6 @@ export class EmbeddedEditor extends EmbeddedTarget<
   readonly mode: ModeApi;
   readonly ai: AiApi;
 
-  private currentContent?: FileContentLatest;
   private currentSlideIndex = 0;
   private slideCount = 0;
   private historyCount = 0;
@@ -97,12 +93,9 @@ export class EmbeddedEditor extends EmbeddedTarget<
     super(container, 'editor');
 
     this.document = {
-      loadContent: async (content: FileContentAny) => {
-        await this.loadContent(content, 'loadContent');
-      },
+      loadContent: (content) => this.loadContent(content),
       getContent: async () => {
         const result = await this.post<GetContentResult>('getContent', {});
-        this.currentContent = result.content;
         this.currentSlideIndex = Math.min(
           this.currentSlideIndex,
           Math.max(result.content.slides.length - 1, 0),
@@ -256,7 +249,6 @@ export class EmbeddedEditor extends EmbeddedTarget<
   }
 
   private applyReplState(state: EditorReplState): void {
-    this.currentContent = undefined;
     this.slideCount = state.slideCount;
     this.currentSlideIndex = state.currentSlideIndex;
     this.historyCount = state.historyCount;
@@ -311,14 +303,11 @@ export class EmbeddedEditor extends EmbeddedTarget<
       await this.mode.setUiConfig(this.uiConfig);
     }
 
-    const content = await this.document.getContent();
-    this.currentContent = content;
-    this.slideCount = content.slides.length;
     this.currentSlideIndex = 0;
-    await this.refreshHistoryState();
-
     if (options.initialContent) {
-      await this.loadContent(options.initialContent, 'initialContent');
+      await this.loadContent(options.initialContent);
+    } else {
+      await this.document.getContent();
     }
   }
 
@@ -331,7 +320,6 @@ export class EmbeddedEditor extends EmbeddedTarget<
   ): void {
     if (event.type === 'contentChange') {
       if (event.content) {
-        this.currentContent = event.content;
         this.slideCount = event.content.slides.length;
         this.currentSlideIndex = Math.min(
           this.currentSlideIndex,
@@ -352,7 +340,6 @@ export class EmbeddedEditor extends EmbeddedTarget<
       return;
     }
 
-    this.currentContent = event.content;
     this.slideCount = event.content.slides.length;
     this.currentSlideIndex = Math.min(
       this.currentSlideIndex,
@@ -567,16 +554,10 @@ export class EmbeddedEditor extends EmbeddedTarget<
     }
   }
 
-  private async loadContent(
-    content: FileContentAny,
-    source: ContentChangeEvent['source'],
-  ): Promise<void> {
-    const latestContent = convertToLatest(content);
-    await this.post<LoadFileResult>('loadContent', { content: latestContent });
-    this.currentContent = latestContent;
+  private async loadContent(content: FileContentInput): Promise<void> {
+    await this.post<LoadFileResult>('loadContent', { content });
     this.currentSlideIndex = 0;
-    this.slideCount = latestContent.slides.length;
-    await this.refreshHistoryState();
+    await this.document.getContent();
   }
 
   private async switchTo(index: number): Promise<void> {

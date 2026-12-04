@@ -2,7 +2,7 @@
 
 大角几何内嵌画板 SDK，支持在任意网页中嵌入几何画板，通过 postMessage 与内嵌页通信。
 
-当前版本：**2.16.2**。版本变更与升级注意事项见 [GitHub Release](https://github.com/dajiaoai/algeo-sdk/releases/tag/2.16.2)。
+当前版本：**2.17.0**。版本变更与升级注意事项见 [GitHub Release](https://github.com/dajiaoai/algeo-sdk/releases)。
 
 ## 交流与支持
 
@@ -342,7 +342,7 @@ type AlgeoCreateOptions =
 | ---------------- | ------------------------------ | ------ | ------------------------------------------------------ |
 | `auth`           | `{ appId: string }`            | -      | 编辑模式鉴权参数，其中 `appId` 会参与默认路由生成      |
 | `shareId`        | `string`                       | `''`   | 编辑模式初始分享 ID，会映射到 `/embed/edit/:appId/:id` |
-| `initialContent` | `FileContentAny`               | -      | 初始化后自动注入的文件内容；SDK 会自动转换为最新格式       |
+| `initialContent` | `FileContentInput`               | -      | 初始化后加载的文件内容，由几何画板业务判断版本并迁移       |
 | `initialMode`     | `'2d' \| '3d'`                | `'2d'` | 空白画板模式，仅在没有初始内容或分享文件时生效          |
 | `ui`             | `Partial<AlgeoEditorUiConfig>` | -      | 编辑器 UI 开关配置                                     |
 | `masterTemplates` | `MasterTemplateCallbacks` | - | 只读系统母版列表回调 |
@@ -508,13 +508,15 @@ SDK 内部已通过 `ResizeObserver` 在容器从隐藏（`display:none`，尺�
 
 ---
 
-##### `presentation.loadFile(content: FileContentAny): Promise<LoadFileResult>`
+SDK 将文件内容原样传给主站。
+
+##### `presentation.loadFile(content: FileContentInput): Promise<LoadFileResult>`
 
 加载完整文件数据（覆盖式）。
 
 | 参数      | 类型          | 说明         |
 | --------- | ------------- | ------------ |
-| `content` | `FileContentAny` | 协议包支持读取的文件内容对象 |
+| `content` | `FileContentInput` | 传给主站进行版本判断、迁移和校验的文件内容对象 |
 
 **返回值：** `{ success: true }`
 
@@ -583,7 +585,7 @@ const { output } = await presentation.repl('list');
 
 | 方法                   | 说明                             |
 | ---------------------- | -------------------------------- |
-| `loadContent(content: FileContentAny)` | 加载完整画板文件内容，并自动转换为最新格式 |
+| `loadContent(content: FileContentInput)` | 加载完整画板文件内容，由主站判断版本、迁移和校验 |
 | `getContent(): Promise<FileContentLatest>` | 异步获取 iframe 当前实时画板内容 |
 
 #### `editor.slides`

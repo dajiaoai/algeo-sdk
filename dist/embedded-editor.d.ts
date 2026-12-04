@@ -10,7 +10,6 @@ export declare class EmbeddedEditor extends EmbeddedTarget<EmbeddedEditorEventMa
     readonly history: HistoryApi;
     readonly mode: ModeApi;
     readonly ai: AiApi;
-    private currentContent?;
     private currentSlideIndex;
     private slideCount;
     private historyCount;

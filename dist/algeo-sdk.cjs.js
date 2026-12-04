@@ -1,33 +1,5 @@
 'use strict';
 
-const SDK_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" fill="none" viewBox="0 0 36 36">
-  <g clip-path="url(#a)">
-    <path stroke="#A668B8" stroke-width="3.819" d="m30.261 29.85-5.368-23.9c-.163-.723-1.126-.875-1.503-.237l-9.082 15.349a.818.818 0 0 0 .288 1.12l14.45 8.551a.818.818 0 0 0 1.215-.884Z"/>
-    <path stroke="#01B88B" stroke-width="3.819" d="M5.335 11.746V30.12c6.605.315 14.644.647 15.468-8.963.165-1.922-.34-4.035-.824-5.9-.851-3.276-3.854-5.913-12.59-5.913"/>
-    <path fill="#A668B8" d="m16.483 13.62 2.182-3.682 3.273 1.91-3.682 6.137-1.773-4.364Z"/>
-  </g>
-  <defs>
-    <clipPath id="a">
-      <path fill="#fff" d="M0 0h36v36H0z"/>
-    </clipPath>
-  </defs>
-</svg>`;
-const BADGE_STYLE = 'background-color: #f1faf7; background-position: 9px center;' +
-    'background-repeat: no-repeat; background-size: 24px 24px;' +
-    'border: 1px solid #9cd4c5; border-radius: 4px; padding: 6px 12px 6px 42px;' +
-    'color: #123e35; font-size: 14px; font-weight: bold;';
-const TITLE_STYLE = 'background-color: #174e42; color: #fff; font-weight: bold; padding: 2px 8px;';
-const DIVIDER = '+------------------------------------------------------+';
-function logSdk(...entry) {
-    if (entry[0] === 'debug') {
-        const [, message, ...details] = entry;
-        console.debug('[Algeo SDK]', message, ...details);
-        return;
-    }
-    const [, { title, lines }] = entry;
-    console.info(`%cALGEO SDK  /  大角几何%c\n\n${DIVIDER}\n|  %c%s%c\n%s\n${DIVIDER}`, `background-image: url(data:image/svg+xml;base64,${btoa(SDK_LOGO)});${BADGE_STYLE}`, '', TITLE_STYLE, title, '', ['|', ...lines.map((line) => (line ? `|  ${line}` : '|'))].join('\n'));
-}
-
 var util;
 (function (util) {
     util.assertEqual = (_) => { };
@@ -3893,6 +3865,12 @@ var AlgeoError = class extends Error {
     this.name = "AlgeoError";
   }
 };
+objectType({
+  text: stringType().optional(),
+  images: arrayType(stringType().trim().min(1)).optional(),
+  openPanel: booleanType().optional(),
+  focus: booleanType().optional()
+}).passthrough();
 var openAiChatMessageV1Schema = objectType({
   role: stringType(),
   content: unionType([
@@ -3906,9 +3884,23 @@ var openAiChatMessageV1Schema = objectType({
   name: stringType().optional()
 }).passthrough();
 objectType({
-  model_id: stringType(),
-  messages: arrayType(unionType([openAiChatMessageV1Schema, recordType(unknownType())])),
-  extra_openai_params: recordType(unknownType()).optional()
+  model: stringType().trim().min(1),
+  input: unionType([
+    stringType(),
+    arrayType(unionType([openAiChatMessageV1Schema, recordType(unknownType())]))
+  ]).optional(),
+  previous_response_id: stringType().trim().min(1).optional(),
+  instructions: stringType().optional(),
+  temperature: numberType().min(0).max(2).optional(),
+  max_output_tokens: numberType().int().positive().optional(),
+  metadata: recordType(unknownType()).optional()
+}).passthrough().superRefine((value, ctx) => {
+  if (!("input" in value) && !("previous_response_id" in value)) {
+    ctx.addIssue({
+      code: ZodIssueCode.custom,
+      message: "input or previous_response_id is required."
+    });
+  }
 });
 objectType({
   id: stringType(),
@@ -4027,19 +4019,47 @@ function upgradeFromV10ToV11(content) {
     }
   };
 }
-function convertToLatest(content) {
+function convertToLatest$1(content) {
   const version = content.metadata.version;
   if (version === "11") {
     return content;
   }
   if (version === "10") {
-    return convertToLatest(upgradeFromV10ToV11(content));
+    return convertToLatest$1(upgradeFromV10ToV11(content));
   }
   throw new Error(`Unsupported FileContent version: ${version}`);
 }
 
+const SDK_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" fill="none" viewBox="0 0 36 36">
+  <g clip-path="url(#a)">
+    <path stroke="#A668B8" stroke-width="3.819" d="m30.261 29.85-5.368-23.9c-.163-.723-1.126-.875-1.503-.237l-9.082 15.349a.818.818 0 0 0 .288 1.12l14.45 8.551a.818.818 0 0 0 1.215-.884Z"/>
+    <path stroke="#01B88B" stroke-width="3.819" d="M5.335 11.746V30.12c6.605.315 14.644.647 15.468-8.963.165-1.922-.34-4.035-.824-5.9-.851-3.276-3.854-5.913-12.59-5.913"/>
+    <path fill="#A668B8" d="m16.483 13.62 2.182-3.682 3.273 1.91-3.682 6.137-1.773-4.364Z"/>
+  </g>
+  <defs>
+    <clipPath id="a">
+      <path fill="#fff" d="M0 0h36v36H0z"/>
+    </clipPath>
+  </defs>
+</svg>`;
+const BADGE_STYLE = 'background-color: #f1faf7; background-position: 9px center;' +
+    'background-repeat: no-repeat; background-size: 24px 24px;' +
+    'border: 1px solid #9cd4c5; border-radius: 4px; padding: 6px 12px 6px 42px;' +
+    'color: #123e35; font-size: 14px; font-weight: bold;';
+const TITLE_STYLE = 'background-color: #174e42; color: #fff; font-weight: bold; padding: 2px 8px;';
+const DIVIDER = '+------------------------------------------------------+';
+function logSdk(...entry) {
+    if (entry[0] === 'debug') {
+        const [, message, ...details] = entry;
+        console.debug('[Algeo SDK]', message, ...details);
+        return;
+    }
+    const [, { title, lines }] = entry;
+    console.info(`%cALGEO SDK  /  大角几何%c\n\n${DIVIDER}\n|  %c%s%c\n%s\n${DIVIDER}`, `background-image: url(data:image/svg+xml;base64,${btoa(SDK_LOGO)});${BADGE_STYLE}`, '', TITLE_STYLE, title, '', ['|', ...lines.map((line) => (line ? `|  ${line}` : '|'))].join('\n'));
+}
+
 /** SDK 版本号，构建时由 rollup 注入 */
-const VERSION = '2.16.2';
+const VERSION = '2.17.0';
 const DEFAULT_EMBED_BASE = 'https://dajiaoai.com';
 const DEFAULT_PRESENTATION_PATH = '/embed/present';
 const DEFAULT_EDITOR_PATH = '/embed/edit';
@@ -4501,8 +4521,6 @@ class EmbeddedTarget {
 class EmbeddedPresentation extends EmbeddedTarget {
     constructor(container) {
         super(container, 'presentation');
-        this.currentSlideIndex = 0;
-        this.slideCount = 0;
         this.appId = '';
         this.uiConfig = {
             logo: true,
@@ -4601,36 +4619,19 @@ class EmbeddedPresentation extends EmbeddedTarget {
     }
     async loadShareById(id) {
         await this.ensureWhitelistAccess('loadShareById');
-        const result = await this.post('loadShareById', {
-            id,
-        });
-        this.currentContent = undefined;
-        this.currentSlideIndex = 0;
-        this.slideCount = 0;
-        return result;
+        return this.post('loadShareById', { id });
     }
     async loadFile(content) {
         await this.ensureWhitelistAccess('loadFile');
-        const latestContent = convertToLatest(content);
-        const result = await this.post('loadContent', {
-            content: latestContent,
-        });
-        this.currentContent = latestContent;
-        this.currentSlideIndex = 0;
-        this.slideCount = latestContent.slides.length;
-        return result;
+        return this.post('loadContent', { content });
     }
     async switchSlide(index) {
         await this.ensureWhitelistAccess('switchSlide');
-        const result = await this.post('switchSlide', { index });
-        this.currentSlideIndex = index;
-        return result;
+        return this.post('switchSlide', { index });
     }
     async getSlideCount() {
         await this.ensureWhitelistAccess('getSlideCount');
-        const result = await this.post('getSlideCount', {});
-        this.slideCount = result.count;
-        return result;
+        return this.post('getSlideCount', {});
     }
     async repl(command) {
         await this.ensureWhitelistAccess('repl');
@@ -4679,12 +4680,9 @@ class EmbeddedEditor extends EmbeddedTarget {
         this.historyCurrentIndex = -1;
         this.uiConfig = {};
         this.document = {
-            loadContent: async (content) => {
-                await this.loadContent(content, 'loadContent');
-            },
+            loadContent: (content) => this.loadContent(content),
             getContent: async () => {
                 const result = await this.post('getContent', {});
-                this.currentContent = result.content;
                 this.currentSlideIndex = Math.min(this.currentSlideIndex, Math.max(result.content.slides.length - 1, 0));
                 this.slideCount = result.content.slides.length;
                 await this.refreshHistoryState();
@@ -4814,7 +4812,6 @@ class EmbeddedEditor extends EmbeddedTarget {
         }
     }
     applyReplState(state) {
-        this.currentContent = undefined;
         this.slideCount = state.slideCount;
         this.currentSlideIndex = state.currentSlideIndex;
         this.historyCount = state.historyCount;
@@ -4852,19 +4849,17 @@ class EmbeddedEditor extends EmbeddedTarget {
         if (Object.keys(this.uiConfig).length > 0) {
             await this.mode.setUiConfig(this.uiConfig);
         }
-        const content = await this.document.getContent();
-        this.currentContent = content;
-        this.slideCount = content.slides.length;
         this.currentSlideIndex = 0;
-        await this.refreshHistoryState();
         if (options.initialContent) {
-            await this.loadContent(options.initialContent, 'initialContent');
+            await this.loadContent(options.initialContent);
+        }
+        else {
+            await this.document.getContent();
         }
     }
     handleEventMessage(event) {
         if (event.type === 'contentChange') {
             if (event.content) {
-                this.currentContent = event.content;
                 this.slideCount = event.content.slides.length;
                 this.currentSlideIndex = Math.min(this.currentSlideIndex, Math.max(this.slideCount - 1, 0));
             }
@@ -4879,7 +4874,6 @@ class EmbeddedEditor extends EmbeddedTarget {
             this.cancelActiveAi(event.reason, false);
             return;
         }
-        this.currentContent = event.content;
         this.slideCount = event.content.slides.length;
         this.currentSlideIndex = Math.min(this.currentSlideIndex, Math.max(this.slideCount - 1, 0));
     }
@@ -5049,13 +5043,10 @@ class EmbeddedEditor extends EmbeddedTarget {
             return false;
         }
     }
-    async loadContent(content, source) {
-        const latestContent = convertToLatest(content);
-        await this.post('loadContent', { content: latestContent });
-        this.currentContent = latestContent;
+    async loadContent(content) {
+        await this.post('loadContent', { content });
         this.currentSlideIndex = 0;
-        this.slideCount = latestContent.slides.length;
-        await this.refreshHistoryState();
+        await this.document.getContent();
     }
     async switchTo(index) {
         await this.post('switchSlide', { index });
@@ -5370,6 +5361,16 @@ async function createEditor(container, options = {}) {
 async function createPresentation(container, options = {}) {
     return createPresentationInstance(container, options);
 }
+
+let hasWarnedAboutConvertToLatest = false;
+/** @deprecated The iframe handles file migration when content is loaded. */
+const convertToLatest = (content) => {
+    if (!hasWarnedAboutConvertToLatest) {
+        hasWarnedAboutConvertToLatest = true;
+        console.warn('[Algeo SDK] convertToLatest is deprecated. The iframe handles file migration when content is loaded.');
+    }
+    return convertToLatest$1(content);
+};
 
 exports.AlgeoError = AlgeoError;
 exports.AlgeoSdk = AlgeoSdk;
