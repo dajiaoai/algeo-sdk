@@ -883,7 +883,16 @@
       });
 
       if (!response.ok || !response.body) {
-        throw new Error('AI 请求失败：' + response.status);
+        const body = await response.json().catch(() => {
+          event.signal.throwIfAborted();
+          return null;
+        });
+        const details = [body?.error, body?.error_msg]
+          .filter((value) => typeof value === 'string' && value.trim())
+          .join(' · ');
+        throw new Error(
+          'AI 请求失败：' + response.status + (details ? ' · ' + details : ''),
+        );
       }
 
       activeBackendRunId = response.headers.get('X-Run-Id');
