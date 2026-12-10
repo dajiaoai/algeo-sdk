@@ -107,11 +107,13 @@
 
       .controls {
         width: 100%;
+        min-height: 360px;
         border: 1px solid #e2e8f0;
         border-radius: 14px;
         background: #fff;
         box-shadow: 0 4px 20px rgb(15 23 42 / 4%);
-        max-height: 600px;
+        /* Let the preview set the shared row height in the two-column layout. */
+        contain: size;
         overflow: auto;
       }
 
@@ -306,13 +308,104 @@
         overflow: auto;
       }
 
+      .preview-section {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+      }
+
+      .preview-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 12px;
+      }
+
+      .preview-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-left: auto;
+      }
+
+      .preview-toolbar button {
+        padding: 7px 10px;
+      }
+
+      .preview-toolbar button[aria-pressed='true'] {
+        border-color: #93c5fd;
+        background: #eff6ff;
+        color: #1d4ed8;
+      }
+
+      .preview-size {
+        color: #475569;
+        font-size: 0.8125rem;
+        white-space: nowrap;
+      }
+
+      .embed-stage {
+        overflow-x: auto;
+        padding: 1px;
+      }
+
+      .embed-preview {
+        --resize-handle-size: 24px;
+        position: relative;
+        width: calc(
+          var(--preview-width, 100% - var(--resize-handle-size)) +
+            var(--resize-handle-size)
+        );
+        padding-right: var(--resize-handle-size);
+        padding-bottom: var(--resize-handle-size);
+      }
+
       .embed-wrap {
-        border: 1px solid #e0e0e0;
         border-radius: 8px;
         overflow: hidden;
-        height: 600px;
-        max-height: 600px;
+        height: var(--preview-height, var(--default-preview-height, 600px));
+        box-shadow: 0 0 0 1px #e0e0e0;
         background: #fafafa;
+      }
+
+      .resize-handle {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        display: grid;
+        place-items: center;
+        width: var(--resize-handle-size);
+        height: var(--resize-handle-size);
+        padding: 0;
+        border-radius: 6px;
+        background: #eff6ff;
+        color: #1d4ed8;
+        cursor: nwse-resize;
+        touch-action: none;
+        user-select: none;
+      }
+
+      .resize-handle::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+      }
+
+      .resize-handle:hover,
+      .embed-preview.is-resizing .resize-handle {
+        background: #dbeafe;
+      }
+
+      .resize-handle:focus-visible {
+        outline-offset: -3px;
+      }
+
+      .embed-preview.is-resizing iframe {
+        pointer-events: none;
       }
 
       .embed-wrap > div {
@@ -349,12 +442,11 @@
         }
 
         .controls {
-          max-height: none;
+          contain: none;
         }
 
         .embed-wrap {
-          height: 360px;
-          max-height: none;
+          --default-preview-height: 360px;
         }
 
         .panel,
@@ -377,13 +469,66 @@
       <div class="stack">
         <div class="layout">
           <div class="embed-column">
-            <div class="embed-wrap">
-              <div id="algeo-container"></div>
+            <div class="embed-stage">
+              <div class="embed-preview">
+                <div class="embed-wrap">
+                  <div id="algeo-container"></div>
+                </div>
+                <button
+                  type="button"
+                  class="resize-handle"
+                  aria-label="调整画板尺寸"
+                  aria-describedby="previewSize"
+                  title="拖动或按方向键调整画板尺寸"
+                ></button>
+              </div>
             </div>
           </div>
 
           <div class="side-column">
             <div class="controls">
+              <section
+                class="config-section preview-section"
+                aria-labelledby="previewHeading"
+              >
+                <div class="preview-summary">
+                  <h2 id="previewHeading">画板尺寸</h2>
+                  <span class="preview-size" id="previewSize"></span>
+                </div>
+                <div
+                  class="preview-toolbar"
+                  role="group"
+                  aria-label="快捷切换画板尺寸"
+                >
+                  <button
+                    type="button"
+                    class="secondary"
+                    data-width="1280"
+                    data-height="720"
+                    aria-pressed="false"
+                  >
+                    电脑尺寸
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    data-width="768"
+                    data-height="1024"
+                    aria-pressed="false"
+                  >
+                    平板尺寸
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    data-width="390"
+                    data-height="844"
+                    aria-pressed="false"
+                  >
+                    手机尺寸
+                  </button>
+                </div>
+              </section>
               <section
                 class="config-section create-section"
                 aria-labelledby="createHeading"
@@ -454,6 +599,10 @@
 
     <script src="./assets/js/config.js?v=2"></script>
     <script type="module">
+      import { initializePreviewSize } from './assets/js/preview-size.js';
+
+      initializePreviewSize();
+
       await window.ALGEO_CONFIG_API.loadSdk();
       const { baseUrl, appId, shareId } = window.ALGEO_CONFIG;
 
@@ -670,7 +819,9 @@
           ui: { ...currentUiConfig },
           ...(blank ? { initialMode } : { shareId }),
         };
-        const buttons = document.querySelectorAll('button');
+        const buttons = document.querySelectorAll(
+          '.controls button:not(.preview-toolbar button)',
+        );
         buttons.forEach((button) => {
           button.disabled = true;
         });
