@@ -27,9 +27,13 @@
       }
 
       .page {
-        width: min(1440px, 100%);
-        margin: 0 auto;
-        padding: 28px;
+        --page-spacing: 28px;
+        padding-block: var(--page-spacing);
+      }
+
+      .back,
+      .hero {
+        margin-inline: var(--page-spacing);
       }
 
       .back {
@@ -89,7 +93,7 @@
 
       .workspace {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 350px;
+        grid-template-columns: minmax(0, 1fr) clamp(400px, 24vw, 480px);
         gap: 20px;
         align-items: stretch;
       }
@@ -104,6 +108,7 @@
 
       .preview-card {
         min-width: 0;
+        align-self: start;
         overflow: hidden;
       }
 
@@ -135,15 +140,14 @@
       }
 
       .stage {
-        position: relative;
-        min-height: 650px;
+        overflow-x: auto;
         padding: 14px;
         background: #eef1f6;
       }
 
       .empty-state {
         position: absolute;
-        inset: 14px;
+        inset: 0;
         display: grid;
         place-content: center;
         border: 1px dashed #cfd7e5;
@@ -167,8 +171,20 @@
         font-size: 16px;
       }
 
+      .embed-preview {
+        --resize-handle-size: 24px;
+        position: relative;
+        width: calc(
+          var(--preview-width, 100% - var(--resize-handle-size)) +
+            var(--resize-handle-size)
+        );
+        padding-right: var(--resize-handle-size);
+        padding-bottom: var(--resize-handle-size);
+      }
+
       .embed-wrap {
-        height: 622px;
+        position: relative;
+        height: var(--preview-height, var(--default-preview-height, 622px));
         border-radius: 12px;
         overflow: hidden;
         background: white;
@@ -177,6 +193,42 @@
       .embed-wrap > div {
         width: 100%;
         height: 100%;
+      }
+
+      .resize-handle {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        display: grid;
+        place-items: center;
+        width: var(--resize-handle-size);
+        height: var(--resize-handle-size);
+        min-height: 0;
+        padding: 0;
+        border-radius: 6px;
+        color: #175cd3;
+        background: #eef4ff;
+        cursor: nwse-resize;
+        touch-action: none;
+        user-select: none;
+      }
+
+      .resize-handle::before {
+        content: '';
+        width: 9px;
+        height: 9px;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+      }
+
+      .resize-handle:hover,
+      .embed-preview.is-resizing .resize-handle {
+        transform: none;
+        background: #dbeafe;
+      }
+
+      .embed-preview.is-resizing iframe {
+        pointer-events: none;
       }
 
       .sidebar {
@@ -221,6 +273,50 @@
       .panel h2 {
         margin: 0 0 4px;
         font-size: 15px;
+      }
+
+      .preview-section,
+      .preview-summary,
+      .preview-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+      }
+
+      .preview-section {
+        align-items: center;
+        gap: 8px 16px;
+      }
+
+      .preview-summary {
+        align-items: baseline;
+        gap: 4px 12px;
+      }
+
+      .preview-summary h2 {
+        margin: 0;
+      }
+
+      .preview-size {
+        color: #475467;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      .preview-toolbar {
+        justify-content: flex-end;
+        gap: 6px;
+        margin-left: auto;
+      }
+
+      .preview-toolbar button {
+        min-height: 32px;
+        padding: 5px 8px;
+      }
+
+      .preview-toolbar button[aria-pressed='true'] {
+        color: #175cd3;
+        border-color: #c7d7fe;
+        background: #eef4ff;
       }
 
       .panel-copy {
@@ -385,7 +481,7 @@
 
       @media (max-width: 960px) {
         .page {
-          padding: 20px;
+          --page-spacing: 20px;
         }
 
         .hero {
@@ -405,18 +501,14 @@
           grid-row: 1;
         }
 
-        .stage {
-          min-height: 520px;
-        }
-
         .embed-wrap {
-          height: 492px;
+          --default-preview-height: 492px;
         }
       }
 
       @media (max-width: 520px) {
         .page {
-          padding: 16px;
+          --page-spacing: 16px;
         }
 
         .check-grid,
@@ -454,19 +546,67 @@
             <span class="window-dots"><i></i><i></i><i></i></span>
           </div>
           <div class="stage">
-            <div class="empty-state" id="emptyState">
-              <div>
-                <strong>画布尚未创建</strong>
-                在右侧设置初始化参数后点击“创建演示”
+            <div class="embed-preview">
+              <div class="embed-wrap">
+                <div id="algeo-container"></div>
+                <div class="empty-state" id="emptyState">
+                  <div>
+                    <strong>画布尚未创建</strong>
+                    设置初始化参数后点击“创建演示”
+                  </div>
+                </div>
               </div>
-            </div>
-            <div class="embed-wrap" id="embedWrap" style="display: none">
-              <div id="algeo-container"></div>
+              <button
+                type="button"
+                class="resize-handle"
+                aria-label="调整画板尺寸"
+                aria-describedby="previewSize"
+                title="拖动或按方向键调整画板尺寸"
+              ></button>
             </div>
           </div>
         </section>
 
         <aside class="sidebar">
+          <section class="panel preview-section" aria-labelledby="previewHeading">
+            <div class="preview-summary">
+              <h2 id="previewHeading">画板尺寸</h2>
+              <span class="preview-size" id="previewSize"></span>
+            </div>
+            <div
+              class="preview-toolbar"
+              role="group"
+              aria-label="快捷切换画板尺寸"
+            >
+              <button
+                type="button"
+                class="secondary"
+                data-width="1280"
+                data-height="720"
+                aria-pressed="false"
+              >
+                电脑尺寸
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                data-width="768"
+                data-height="1024"
+                aria-pressed="false"
+              >
+                平板尺寸
+              </button>
+              <button
+                type="button"
+                class="secondary"
+                data-width="390"
+                data-height="844"
+                aria-pressed="false"
+              >
+                手机尺寸
+              </button>
+            </div>
+          </section>
           <nav class="view-tabs" aria-label="侧栏内容">
             <button class="view-tab active" data-view="config">配置</button>
             <button class="view-tab" data-view="code">查看代码</button>
@@ -537,6 +677,7 @@
       </div>
     </main>
 
+    <script src="./assets/js/preview-size.js"></script>
     <script src="./assets/js/config.js?v=2"></script>
     <script type="module">
       await window.ALGEO_CONFIG_API.loadSdk();
@@ -548,7 +689,6 @@
       const container = document.getElementById('algeo-container');
       const createToolbar = document.getElementById('createToolbar');
       const sdkToolbar = document.getElementById('sdkToolbar');
-      const embedWrap = document.getElementById('embedWrap');
       const emptyState = document.getElementById('emptyState');
       const controlGrid = document.getElementById('controlGrid');
       const configView = document.getElementById('configView');
@@ -574,7 +714,6 @@
       function showCreate() {
         createToolbar.style.display = 'block';
         sdkToolbar.style.display = 'none';
-        embedWrap.style.display = 'none';
         emptyState.style.display = 'grid';
       }
 
@@ -582,7 +721,6 @@
         createToolbar.style.display = 'none';
         sdkToolbar.style.display = 'block';
         emptyState.style.display = 'none';
-        embedWrap.style.display = 'block';
       }
 
       function getInitialUiConfig() {

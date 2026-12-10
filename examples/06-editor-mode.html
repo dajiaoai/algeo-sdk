@@ -597,12 +597,9 @@
       </div>
     </div>
 
+    <script src="./assets/js/preview-size.js"></script>
     <script src="./assets/js/config.js?v=2"></script>
     <script type="module">
-      import { initializePreviewSize } from './assets/js/preview-size.js';
-
-      initializePreviewSize();
-
       await window.ALGEO_CONFIG_API.loadSdk();
       const { baseUrl, appId, shareId } = window.ALGEO_CONFIG;
 

@@ -1,4 +1,4 @@
-export function initializePreviewSize() {
+(function initializePreviewSize() {
   const preview = document.querySelector('.embed-preview');
   const previewFrame = preview.querySelector('.embed-wrap');
   const previewSize = document.getElementById('previewSize');
@@ -87,4 +87,4 @@ export function initializePreviewSize() {
       previewFrame.clientHeight + heightOffset,
     );
   });
-}
+})();
