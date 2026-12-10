@@ -149,6 +149,11 @@ export interface ReadyEvent {
     mode: AlgeoEmbedMode;
     version: string | null;
 }
+export interface EmbedCapabilities {
+    exportOfflineHtml?: boolean;
+    exportOfflineHtmlUi?: boolean;
+    exportOfflineHtmlFileName?: boolean;
+}
 export interface ContentChangeEvent {
     type: 'contentChange';
     source: 'loadContent' | 'loadFile' | 'loadShareById' | 'initialContent' | 'ai' | 'user';
@@ -465,6 +470,25 @@ export interface ExportedLatex {
 export interface ExportLatexResult {
     items: ExportedLatex[];
 }
+export type OfflineHtmlExportWarning = {
+    type: 'image';
+    assetId: string;
+    status: 'invalid' | 'restricted' | 'loadFailed';
+} | {
+    type: 'fontNotEmbedded';
+    fontKey: string;
+};
+export interface ExportOfflineHtmlResult {
+    blob: Blob;
+    fileName: string;
+    warnings: OfflineHtmlExportWarning[];
+}
+export interface ExportOfflineHtmlOptions {
+    /** 文件名，可省略 .html。去掉后缀后的名称也用作页面标题。 */
+    fileName?: string;
+    /** 离线演示界面选项。各项默认显示。 */
+    ui?: Pick<AlgeoPresentationUiConfig, 'logo' | 'pencilToolbar' | 'zoomControl'>;
+}
 export interface GetContentResult {
     content: FileContentLatest;
 }
@@ -477,6 +501,8 @@ export interface GetHistoryStateResult {
 export interface DocumentApi {
     loadContent(content: FileContentInput): Promise<void>;
     getContent(): Promise<FileContentLatest>;
+    /** 将当前工程的全部画板导出为一个可离线打开的演示 HTML。 */
+    exportOfflineHtml(options?: ExportOfflineHtmlOptions): Promise<ExportOfflineHtmlResult>;
 }
 export interface SlidesApi {
     getCount(): number;
@@ -532,7 +558,9 @@ export interface PresentationModeApi {
 export declare function generateRequestId(): string;
 export declare function validateFontConfig(config: AlgeoFontConfig): void;
 export declare function isResponseMessage(msg: unknown): msg is EmbedResponseMessage;
-export declare function isReadyMessage(msg: unknown): msg is EmbedReadyMessage;
+export declare function isReadyMessage(msg: unknown): msg is EmbedReadyMessage & {
+    capabilities?: EmbedCapabilities;
+};
 export type EmbedEventMessage = ContentChangeEvent | SlideChangeEvent | SaveSuccessEvent | AiCancelEvent;
 export type EmbedRequestMessage = MasterTemplateRequestMessage | SaveRequestMessage | AiRequestMessage | ResourceLibraryQueryMessage | ResourceLibraryCancelMessage;
 export declare function isSaveRequestMessage(msg: unknown): msg is SaveRequestMessage;

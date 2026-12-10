@@ -4,6 +4,7 @@ import {
   buildEmbedSrc,
   EMBED_TIMEOUT_MS,
   EMBED_ERROR_CODES,
+  type EmbedCapabilities,
   type EmbedInitOptions,
   type EmbedRequestMessage,
   generateRequestId,
@@ -39,6 +40,7 @@ export abstract class EmbeddedTarget<
   private listenerBuckets = new Map<EventName, Set<ListenerMap[EventName]>>();
   private messageHandler?: (e: MessageEvent) => void;
   private destroyed = false;
+  private capabilities?: EmbedCapabilities;
   protected _ready = false;
   protected _version: string | null = null;
   private resizeObserver?: ResizeObserver;
@@ -136,6 +138,7 @@ export abstract class EmbeddedTarget<
   private resetRuntimeState(): void {
     this._ready = false;
     this._version = null;
+    this.capabilities = undefined;
     this.cleanupResizeObserver();
   }
 
@@ -258,6 +261,7 @@ export abstract class EmbeddedTarget<
 
           this._ready = true;
           this._version = data.version;
+          this.capabilities = data.capabilities;
           this.resize();
           this.emit(
             'ready' as TEventName<EventName>,
@@ -324,6 +328,7 @@ export abstract class EmbeddedTarget<
     payload: Record<string, unknown>,
     options: {
       timeoutMs?: number;
+      requiredCapability?: keyof EmbedCapabilities;
     } = {},
   ): Promise<T> {
     const requestId = generateRequestId();
@@ -341,6 +346,20 @@ export abstract class EmbeddedTarget<
           new AlgeoError(
             'iframe 未加载完成',
             EMBED_ERROR_CODES.IFRAME_NOT_READY,
+          ),
+        );
+        return;
+      }
+
+      const { requiredCapability } = options;
+      if (
+        requiredCapability &&
+        this.capabilities?.[requiredCapability] !== true
+      ) {
+        reject(
+          new AlgeoError(
+            `当前内嵌页不支持 ${requiredCapability}，请更新内嵌页。`,
+            EMBED_ERROR_CODES.UNKNOWN_METHOD,
           ),
         );
         return;

@@ -2,7 +2,7 @@
 
 大角几何内嵌画板 SDK，支持在任意网页中嵌入几何画板，通过 postMessage 与内嵌页通信。
 
-当前版本：**2.17.0**。版本变更与升级注意事项见 [GitHub Release](https://github.com/dajiaoai/algeo-sdk/releases)。
+当前版本：**2.17.1**。版本变更与升级注意事项见 [GitHub Release](https://github.com/dajiaoai/algeo-sdk/releases)。
 
 ## 交流与支持
 
@@ -587,6 +587,15 @@ const { output } = await presentation.repl('list');
 | ---------------------- | -------------------------------- |
 | `loadContent(content: FileContentInput)` | 加载完整画板文件内容，由主站判断版本、迁移和校验 |
 | `getContent(): Promise<FileContentLatest>` | 异步获取 iframe 当前实时画板内容 |
+| `exportOfflineHtml(options?: ExportOfflineHtmlOptions): Promise<ExportOfflineHtmlResult>` | 导出离线演示 HTML |
+
+```javascript
+const { blob, fileName, warnings } = await editor.document.exportOfflineHtml();
+```
+
+- `fileName` 设置下载文件名和标签页标题。留空时使用默认值。
+- `ui.logo`、`ui.pencilToolbar`、`ui.zoomControl` 分别控制品牌标识、批注工具栏、缩放与全屏。默认显示，设为 `false` 隐藏。
+- 宿主可用返回的 `blob` 和 `fileName` 保存文件。
 
 #### `editor.slides`
 

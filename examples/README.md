@@ -49,6 +49,7 @@ npx serve examples
 | 18-custom-fonts.html                 | 编辑模式 | 编辑并执行实例化代码，体验自定义字体与系统字体配置 |
 | 19-finite-canvas.html                | 编辑模式 | 读取和设置指定或当前画板的有限画布边界             |
 | 20-repl.html                         | 演示 + 编辑 | 分类体验 REPL 指令 |
+| 21-export-offline-html.html          | 演示 + 编辑 | 加载画板并生成、下载和预览离线演示 HTML |
 
 
 ## 全屏支持

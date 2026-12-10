@@ -4063,7 +4063,7 @@
     }
 
     /** SDK 版本号，构建时由 rollup 注入 */
-    const VERSION = '2.17.0';
+    const VERSION = '2.17.1';
     const DEFAULT_EMBED_BASE = 'https://dajiaoai.com';
     const DEFAULT_PRESENTATION_PATH = '/embed/present';
     const DEFAULT_EDITOR_PATH = '/embed/edit';
@@ -4318,6 +4318,7 @@
         resetRuntimeState() {
             this._ready = false;
             this._version = null;
+            this.capabilities = undefined;
             this.cleanupResizeObserver();
         }
         async init(options) {
@@ -4401,6 +4402,7 @@
                         }
                         this._ready = true;
                         this._version = data.version;
+                        this.capabilities = data.capabilities;
                         this.resize();
                         this.emit('ready', {
                             type: 'ready',
@@ -4450,6 +4452,12 @@
                 }
                 if (!this._ready) {
                     reject(new AlgeoError('iframe 未加载完成', EMBED_ERROR_CODES.IFRAME_NOT_READY));
+                    return;
+                }
+                const { requiredCapability } = options;
+                if (requiredCapability &&
+                    this.capabilities?.[requiredCapability] !== true) {
+                    reject(new AlgeoError(`当前内嵌页不支持 ${requiredCapability}，请更新内嵌页。`, EMBED_ERROR_CODES.UNKNOWN_METHOD));
                     return;
                 }
                 const target = this.iframe?.contentWindow;
@@ -4685,6 +4693,14 @@
             this.uiConfig = {};
             this.document = {
                 loadContent: (content) => this.loadContent(content),
+                exportOfflineHtml: (options) => {
+                    const { fileName, ui } = options ?? {};
+                    let requiredCapability = ui === undefined ? 'exportOfflineHtml' : 'exportOfflineHtmlUi';
+                    if (fileName !== undefined) {
+                        requiredCapability = 'exportOfflineHtmlFileName';
+                    }
+                    return this.post('exportOfflineHtml', { ui, fileName }, { requiredCapability });
+                },
                 getContent: async () => {
                     const result = await this.post('getContent', {});
                     this.currentSlideIndex = Math.min(this.currentSlideIndex, Math.max(result.content.slides.length - 1, 0));

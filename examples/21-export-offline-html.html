@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>21 离线演示 HTML - Algeo SDK</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --text: #172235;
+      --muted: #536078;
+      --line: #e0e6ef;
+      --accent: #2454d4;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      padding: 24px clamp(16px, 3vw, 48px) 36px;
+      font: 14px/1.5 system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      color: var(--text);
+      background: radial-gradient(ellipse at top left, #eaf0ff, #f5f7fb 540px);
+    }
+
+    main {
+      width: min(100%, 1560px);
+      margin: 0 auto;
+    }
+
+    .page-header { margin-bottom: 20px; }
+    h1 {
+      margin: 10px 0 0;
+      font-size: clamp(1.5rem, 2.5vw, 2rem);
+      line-height: 1.25;
+    }
+
+    .back-link {
+      color: var(--muted);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .back-link:hover { color: var(--accent); text-decoration: underline; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 8px 28px rgb(28 48 88 / 7%);
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2, h3 { margin: 0; }
+    h2 { font-size: 1rem; }
+    h3, legend { font-size: .875rem; font-weight: 700; }
+    .mode { color: var(--muted); font-size: .8125rem; }
+
+    #algeo-container {
+      height: clamp(500px, calc(100vh - 190px), 900px);
+      height: clamp(500px, calc(100dvh - 190px), 900px);
+      background: #fff;
+    }
+
+    .sidebar { padding: 18px; }
+    .sidebar > h2 { margin-bottom: 14px; }
+    .sidebar-section + .sidebar-section {
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+
+    button, .result-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 8px 12px;
+      font: inherit;
+      font-weight: 650;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 150ms, border-color 150ms, color 150ms;
+    }
+
+    button { width: 100%; }
+    button:disabled { opacity: .55; cursor: default; }
+    :where(a, button, input, textarea, [tabindex]):focus-visible {
+      outline: 2px solid #4674ff;
+      outline-offset: 3px;
+    }
+
+    .button-primary { color: #fff; background: var(--accent); }
+    .button-primary:hover:not(:disabled) { background: #1b43b0; }
+    .button-secondary, .result-link {
+      border-color: #d9e2f0;
+      color: #233c67;
+      background: #f7f9fe;
+    }
+
+    .button-secondary:hover:not(:disabled), .result-link:hover {
+      border-color: #bccbea;
+      background: #edf2ff;
+    }
+
+    .export-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      margin-bottom: 14px;
+      padding: 4px;
+      border-radius: 11px;
+      background: #eef2f8;
+    }
+
+    .export-tabs button {
+      min-height: 36px;
+      padding: 5px 8px;
+      color: var(--muted);
+      background: transparent;
+    }
+
+    .export-tabs button:hover { color: var(--accent); }
+    .export-tabs button[aria-selected="true"] {
+      border-color: var(--line);
+      color: var(--accent);
+      background: #fff;
+      box-shadow: 0 1px 3px rgb(28 48 88 / 8%);
+    }
+
+    .code-hint, .copy-status {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: .8125rem;
+    }
+
+    .copy-status { margin: 0; }
+    .copy-status:empty { display: none; }
+
+    .export-code {
+      display: block;
+      width: 100%;
+      min-height: 190px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border: 1px solid #263448;
+      border-radius: 9px;
+      resize: vertical;
+      color-scheme: dark;
+      color: #e3ebf7;
+      background: #101722;
+      font: 12px/1.65 ui-monospace, Consolas, 'Liberation Mono', monospace;
+    }
+
+    .copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .copy-row button { width: auto; min-height: 36px; }
+
+    .export-ui {
+      min-width: 0;
+      margin: 0 0 14px;
+      padding: 0;
+      border: 0;
+    }
+
+    .export-ui legend { padding: 0; margin-bottom: 7px; }
+    .export-ui label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 40px;
+      cursor: pointer;
+    }
+
+    .export-ui label + label { border-top: 1px solid #eef1f6; }
+    .export-ui:disabled label { opacity: .6; cursor: default; }
+    .export-ui input {
+      display: grid;
+      flex: 0 0 36px;
+      align-items: center;
+      width: 36px;
+      height: 21px;
+      margin: 0;
+      padding: 0 2px;
+      appearance: none;
+      border: 1px solid #7b8ba4;
+      border-radius: 20px;
+      background: #8694a9;
+      cursor: inherit;
+      transition: background-color 150ms, border-color 150ms;
+    }
+
+    .export-ui input::before {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #fff;
+      content: '';
+      transition: transform 150ms;
+    }
+
+    .export-ui input:checked { border-color: var(--accent); background: var(--accent); }
+    .export-ui input:checked::before { transform: translateX(15px); }
+
+    .file-name {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+      font-size: .875rem;
+      font-weight: 650;
+    }
+
+    .file-name input {
+      width: 100%;
+      min-height: 42px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: inherit;
+      background: #fff;
+      font: inherit;
+      font-weight: 400;
+    }
+
+    .file-name input:disabled { opacity: .55; }
+
+    .export-result {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .result-link { padding-inline: 6px; font-size: .8125rem; }
+    .log-panel h3 { margin-bottom: 8px; }
+
+    #operation-log {
+      color-scheme: dark;
+      min-height: 108px;
+      max-height: 176px;
+      padding: 10px 12px;
+      border: 1px solid #263448;
+      border-radius: 9px;
+      overflow: auto;
+      color: #e3ebf7;
+      background: #101722;
+      font: 12px/1.65 ui-monospace, Consolas, 'Liberation Mono', monospace;
+      overflow-wrap: anywhere;
+    }
+
+    #log-entries { margin: 0; padding: 0; list-style: none; }
+    #log-entries li + li { margin-top: 4px; }
+    #log-entries .error { color: #ff938b; }
+    #log-entries .warning { color: #f2c76b; }
+
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+      .page-header { margin-bottom: 16px; }
+      #algeo-container { height: clamp(320px, 56vh, 540px); }
+    }
+
+    @media (max-width: 420px) {
+      body { padding-inline: 12px; }
+      .sidebar { padding: 14px; }
+      .board-header { padding-inline: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button, .result-link, .export-ui input, .export-ui input::before { transition: none; }
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <header class="page-header">
+      <nav aria-label="示例导航">
+        <a class="back-link" href="index.html">← 返回示例列表</a>
+      </nav>
+      <h1>离线演示 HTML</h1>
+    </header>
+    <div class="workspace">
+      <section class="card board" aria-labelledby="board-heading">
+        <div class="board-header">
+          <h2 id="board-heading">画板</h2>
+          <span class="mode" id="mode-label"></span>
+        </div>
+        <div id="algeo-container"></div>
+      </section>
+      <aside class="card sidebar" aria-labelledby="actions-heading">
+        <h2 id="actions-heading">交互测试</h2>
+        <div class="sidebar-section">
+          <button class="button-secondary" id="load-file" type="button" disabled>加载本地文件</button>
+          <input id="file-input" type="file" accept=".algeo,.json,application/json" hidden />
+        </div>
+        <div class="sidebar-section">
+          <div class="export-tabs" role="tablist" aria-label="导出离线 HTML">
+            <button id="operation-tab" type="button" role="tab" aria-selected="true" aria-controls="operation-panel">操作</button>
+            <button id="code-tab" type="button" role="tab" aria-selected="false" aria-controls="code-panel" tabindex="-1">代码</button>
+          </div>
+          <div id="operation-panel" role="tabpanel" aria-labelledby="operation-tab">
+            <fieldset class="export-ui" id="export-ui" disabled>
+              <legend>离线演示界面</legend>
+              <label>显示品牌标识<input id="show-logo" type="checkbox" role="switch" checked /></label>
+              <label>显示批注工具栏<input id="show-pencil-toolbar" type="checkbox" role="switch" checked /></label>
+              <label>显示缩放与全屏<input id="show-zoom-control" type="checkbox" role="switch" checked /></label>
+            </fieldset>
+            <label class="file-name" for="export-file-name">
+              文件名称
+              <input id="export-file-name" type="text" placeholder="留空使用默认名称" disabled />
+            </label>
+            <button class="button-primary" id="export" type="button" disabled>导出离线 HTML</button>
+            <div class="export-result" id="export-result" hidden>
+              <a class="result-link" id="download">下载 HTML</a>
+              <a class="result-link" id="preview" target="_blank" rel="noopener">预览离线演示 ↗</a>
+            </div>
+          </div>
+          <div id="code-panel" role="tabpanel" aria-labelledby="code-tab" hidden>
+            <p class="code-hint">在已初始化的编辑实例中运行以下代码。</p>
+            <textarea class="export-code" id="export-code" aria-label="离线 HTML 导出代码" rows="14" wrap="off" readonly spellcheck="false"></textarea>
+            <div class="copy-row">
+              <button class="button-secondary" id="copy-code" type="button">复制代码</button>
+              <p class="copy-status" id="copy-status" role="status"></p>
+            </div>
+          </div>
+        </div>
+        <section class="sidebar-section log-panel" aria-labelledby="log-heading">
+          <h3 id="log-heading">操作日志</h3>
+          <div id="operation-log" role="log" aria-labelledby="log-heading" tabindex="0">
+            <ul id="log-entries"><li>正在加载画板…</li></ul>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+  <script src="./assets/js/config.js?v=2"></script>
+  <script>
+    (async function () {
+      const params = new URLSearchParams(location.search);
+      const mode = params.get('mode') || 'presentation';
+      const isEditor = mode === 'editor';
+      const log = document.getElementById('operation-log');
+      const logEntries = document.getElementById('log-entries');
+      const loadButton = document.getElementById('load-file');
+      const fileInput = document.getElementById('file-input');
+      const exportButton = document.getElementById('export');
+      const exportUi = document.getElementById('export-ui');
+      const exportFileName = document.getElementById('export-file-name');
+      const exportResult = document.getElementById('export-result');
+      const download = document.getElementById('download');
+      const preview = document.getElementById('preview');
+      const operationTab = document.getElementById('operation-tab');
+      const codeTab = document.getElementById('code-tab');
+      const tabs = [operationTab, codeTab];
+      const exportCode = document.getElementById('export-code');
+      const copyStatus = document.getElementById('copy-status');
+      let resultUrl;
+      let localContent;
+
+      function readExportOptions() {
+        const ui = {
+          logo: document.getElementById('show-logo').checked,
+          pencilToolbar: document.getElementById('show-pencil-toolbar').checked,
+          zoomControl: document.getElementById('show-zoom-control').checked,
+        };
+        return {
+          fileName: exportFileName.value.trim() || undefined,
+          ui: Object.values(ui).every(Boolean) ? undefined : ui,
+        };
+      }
+
+      function selectTab(selectedTab) {
+        for (const tab of tabs) {
+          const selected = tab === selectedTab;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+        }
+        if (selectedTab === codeTab) {
+          const json = JSON.stringify(readExportOptions(), null, 2);
+          const args = json === '{}' ? '' : json.replace(/\n/g, '\n  ');
+          exportCode.value = [
+            'const { blob, fileName } =',
+            `  await editor.document.exportOfflineHtml(${args});`,
+            '',
+            'const url = URL.createObjectURL(blob);',
+            'const link = document.createElement("a");',
+            'link.href = url;',
+            'link.download = fileName;',
+            'link.click();',
+            'setTimeout(() => URL.revokeObjectURL(url), 1000);',
+          ].join('\n');
+          exportCode.scrollTop = exportCode.scrollLeft = 0;
+          copyStatus.textContent = '';
+        }
+      }
+
+      for (const tab of tabs) {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (event) => {
+          let nextTab;
+          if (event.key === 'Home') nextTab = operationTab;
+          if (event.key === 'End') nextTab = codeTab;
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            nextTab = tab === operationTab ? codeTab : operationTab;
+          }
+          if (!nextTab) return;
+          event.preventDefault();
+          selectTab(nextTab);
+          nextTab.focus();
+        });
+      }
+
+      document.getElementById('copy-code').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(exportCode.value);
+          copyStatus.textContent = '代码已复制。';
+        } catch {
+          exportCode.focus();
+          exportCode.select();
+          copyStatus.textContent = '已选中代码，请按 Ctrl+C 或 ⌘+C 复制。';
+        }
+      });
+
+      function appendLog(message, level = '') {
+        const followTail = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+        const entry = document.createElement('li');
+        entry.textContent = message;
+        entry.className = level;
+        logEntries.appendChild(entry);
+        if (followTail) log.scrollTop = log.scrollHeight;
+      }
+
+      function clearExportResult() {
+        if (resultUrl) URL.revokeObjectURL(resultUrl);
+        resultUrl = undefined;
+        exportResult.hidden = true;
+      }
+
+      try {
+        if (!isEditor && mode !== 'presentation') {
+          throw new Error('请从示例首页选择演示模式或编辑模式。');
+        }
+        document.getElementById('mode-label').textContent = isEditor ? '编辑模式' : '演示模式';
+
+        const config = window.ALGEO_CONFIG;
+        const auth = { appId: config.appId };
+        const shareId = params.has('shareId') ? params.get('shareId').trim() : config.shareId;
+        const sdk = await window.ALGEO_CONFIG_API.loadSdk();
+        const instance = await sdk.create(document.getElementById('algeo-container'), {
+          baseUrl: config.baseUrl,
+          mode,
+          [mode]: { auth, shareId },
+        });
+        const canExport = isEditor
+          ? typeof instance.document?.exportOfflineHtml === 'function'
+          : typeof sdk.EmbeddedEditor === 'function';
+        const unsupportedMessage = '当前 SDK 版本不支持离线 HTML 导出，请在示例首页切换 SDK 版本。';
+
+        async function exportHtml(options) {
+          if (isEditor) return instance.document.exportOfflineHtml(options);
+
+          const container = document.createElement('div');
+          container.hidden = true;
+          const editor = new sdk.EmbeddedEditor(container);
+          document.body.appendChild(container);
+          try {
+            if (typeof editor.document?.exportOfflineHtml !== 'function') {
+              throw new Error(unsupportedMessage);
+            }
+            await editor.initialize({ auth, shareId, initialContent: localContent }, config.baseUrl);
+            return await editor.document.exportOfflineHtml(options);
+          } finally {
+            try {
+              await editor.destroy();
+            } finally {
+              container.remove();
+            }
+          }
+        }
+
+        function updateControls(operation) {
+          const busy = Boolean(operation);
+          loadButton.disabled = busy;
+          loadButton.textContent = operation === 'load' ? '正在加载文件…' : '加载本地文件';
+          exportButton.disabled = busy || !canExport;
+          exportButton.textContent = operation === 'export' ? '正在导出…' : '导出离线 HTML';
+          exportUi.disabled = exportButton.disabled;
+          exportFileName.disabled = exportButton.disabled;
+        }
+
+        updateControls();
+        appendLog('画板已就绪。');
+        if (!canExport) appendLog(unsupportedMessage, 'error');
+
+        loadButton.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', async () => {
+          const file = fileInput.files[0];
+          if (!file) return;
+
+          fileInput.value = '';
+          updateControls('load');
+          appendLog(`正在加载 ${file.name}…`);
+          try {
+            const text = await file.text();
+            let content;
+            try {
+              content = JSON.parse(text);
+            } catch {
+              throw new Error('文件不是有效的 JSON 内容。');
+            }
+
+            if (isEditor) {
+              await instance.document.loadContent(content);
+            } else {
+              await instance.loadFile(content);
+              localContent = content;
+            }
+            clearExportResult();
+            appendLog(`已加载 ${file.name}。`);
+          } catch (error) {
+            appendLog(`加载本地文件失败：${error.message || String(error)}`, 'error');
+          } finally {
+            updateControls();
+          }
+        });
+
+        if (!canExport) return;
+        exportButton.addEventListener('click', async () => {
+          const options = readExportOptions();
+          updateControls('export');
+          appendLog('正在生成离线演示文件…');
+
+          try {
+            const { blob, fileName, warnings } = await exportHtml(options);
+            const url = URL.createObjectURL(blob);
+            clearExportResult();
+            resultUrl = url;
+            download.href = preview.href = url;
+            download.download = fileName;
+            exportResult.hidden = false;
+
+            appendLog(`已生成 ${fileName}，可以下载或预览。`);
+            for (const warning of warnings) {
+              const message = warning.type === 'image'
+                ? `图片 ${warning.assetId} 未内嵌（${warning.status}）`
+                : `字体 ${warning.fontKey} 未内嵌`;
+              appendLog(message, 'warning');
+            }
+            download.click();
+          } catch (error) {
+            appendLog(`导出失败：${error.message || String(error)}`, 'error');
+          } finally {
+            updateControls();
+          }
+        });
+      } catch (error) {
+        appendLog(error.message || String(error), 'error');
+      }
+    })();
+  </script>
+</body>
+
+</html>

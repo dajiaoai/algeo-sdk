@@ -26,6 +26,7 @@ import {
   type ContentChangeEvent,
   type DocumentApi,
   EMBED_ERROR_CODES,
+  type EmbedCapabilities,
   type EmbedRequestMessage,
   type EmbeddedEditorEventListenerMap,
   type EmbeddedEditorEventMap,
@@ -33,6 +34,7 @@ import {
   type ExportImageOptions,
   type ExportLatexOptions,
   type ExportLatexResult,
+  type ExportOfflineHtmlResult,
   type ExportSlideImageOptions,
   type ExportSlideImageResult,
   type FileContentInput,
@@ -94,6 +96,19 @@ export class EmbeddedEditor extends EmbeddedTarget<
 
     this.document = {
       loadContent: (content) => this.loadContent(content),
+      exportOfflineHtml: (options) => {
+        const { fileName, ui } = options ?? {};
+        let requiredCapability: keyof EmbedCapabilities =
+          ui === undefined ? 'exportOfflineHtml' : 'exportOfflineHtmlUi';
+        if (fileName !== undefined) {
+          requiredCapability = 'exportOfflineHtmlFileName';
+        }
+        return this.post<ExportOfflineHtmlResult>(
+          'exportOfflineHtml',
+          { ui, fileName },
+          { requiredCapability },
+        );
+      },
       getContent: async () => {
         const result = await this.post<GetContentResult>('getContent', {});
         this.currentSlideIndex = Math.min(

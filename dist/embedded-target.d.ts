@@ -1,4 +1,4 @@
-import { AlgeoError, type AlgeoEmbedMode, type EmbedInitOptions, type EmbedRequestMessage, type EmbedEventMessage, type ReadyEvent } from './shared';
+import { AlgeoError, type AlgeoEmbedMode, type EmbedCapabilities, type EmbedInitOptions, type EmbedRequestMessage, type EmbedEventMessage, type ReadyEvent } from './shared';
 export declare abstract class EmbeddedTarget<EventMap extends {
     ready: ReadyEvent;
 }, EventName extends keyof EventMap & string, ListenerMap extends Record<EventName, (event: any) => void>> {
@@ -12,6 +12,7 @@ export declare abstract class EmbeddedTarget<EventMap extends {
     private listenerBuckets;
     private messageHandler?;
     private destroyed;
+    private capabilities?;
     protected _ready: boolean;
     protected _version: string | null;
     private resizeObserver?;
@@ -36,6 +37,7 @@ export declare abstract class EmbeddedTarget<EventMap extends {
     protected init(options: EmbedInitOptions): Promise<void>;
     protected post<T>(type: string, payload: Record<string, unknown>, options?: {
         timeoutMs?: number;
+        requiredCapability?: keyof EmbedCapabilities;
     }): Promise<T>;
     protected postEvent(type: string, payload?: Record<string, unknown>): void;
     /**
