@@ -86,6 +86,11 @@
       align-items: start;
     }
 
+    .layout:has(> .sidebar > .sidebar-panel:not([open])) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+    }
+
     .card {
       overflow: hidden;
       background: var(--panel);
@@ -121,19 +126,177 @@
       font-size: 0.85rem;
     }
 
-    #algeo-container {
-      height: 720px;
+    .preview-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .preview-size {
+      color: var(--muted);
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .preview-toolbar button {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 0.85rem;
+    }
+
+    .preview-toolbar button[aria-pressed='true'] {
+      color: var(--accent-strong);
+      background: var(--accent-soft);
+      border-color: rgba(37, 99, 235, 0.32);
+    }
+
+    .embed-stage {
+      overflow-x: auto;
+      padding: 10px;
+      background: var(--bg);
+    }
+
+    .embed-preview {
+      --resize-handle-size: 28px;
+      position: relative;
+      width: calc(
+        var(--preview-width, 100% - var(--resize-handle-size)) +
+          var(--resize-handle-size)
+      );
+      padding-right: var(--resize-handle-size);
+      padding-bottom: var(--resize-handle-size);
+    }
+
+    .embed-wrap {
+      height: var(--preview-height, var(--default-preview-height, 720px));
+      overflow: hidden;
+      border-radius: 10px;
       background: #f8fafc;
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    #algeo-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    .resize-handle {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      display: grid;
+      place-items: center;
+      width: var(--resize-handle-size);
+      height: var(--resize-handle-size);
+      min-height: 0;
+      padding: 0;
+      color: var(--accent-strong);
+      background: var(--accent-soft);
+      cursor: nwse-resize;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .resize-handle::before {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+    }
+
+    .resize-handle:hover,
+    .embed-preview.is-resizing .resize-handle {
+      transform: none;
+      background: #dbeafe;
+    }
+
+    .embed-preview.is-resizing iframe {
+      pointer-events: none;
     }
 
     .sidebar {
-      display: grid;
-      gap: 18px;
+      min-width: 0;
     }
 
-    .tabs-card {
-      display: grid;
-      gap: 0;
+    .sidebar-panel:not([open]) {
+      width: fit-content;
+      margin-left: auto;
+      border-radius: 10px;
+    }
+
+    .sidebar-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 44px;
+      padding: 5px 10px 5px 16px;
+      cursor: pointer;
+    }
+
+    .sidebar-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .sidebar-summary:hover {
+      background: var(--accent-soft);
+    }
+
+    .sidebar-summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -3px;
+    }
+
+    .sidebar-panel[open] .sidebar-summary {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .sidebar-title {
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+
+    .sidebar-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      color: var(--accent-strong);
+      font-size: 0.85rem;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .sidebar-action::after {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(-45deg);
+    }
+
+    .sidebar-panel:not([open]) .sidebar-action::after {
+      transform: rotate(135deg);
+    }
+
+    .sidebar-panel[open] .sidebar-expand,
+    .sidebar-panel:not([open]) .sidebar-collapse,
+    .sidebar-panel:not([open]) .sidebar-title {
+      display: none;
     }
 
     .tabs {
@@ -164,11 +327,11 @@
       box-shadow: none;
     }
 
-    .tabs-card>.tab-panel {
+    .sidebar-panel > .tab-panel {
       display: none;
     }
 
-    .tabs-card>.tab-panel.active {
+    .sidebar-panel > .tab-panel.active {
       display: grid;
     }
 
@@ -372,12 +535,13 @@
     }
 
     @media (max-width: 1120px) {
-      .layout {
-        grid-template-columns: 1fr;
+      .layout,
+      .layout:has(> .sidebar > .sidebar-panel:not([open])) {
+        grid-template-columns: minmax(0, 1fr);
       }
 
-      #algeo-container {
-        height: 520px;
+      .embed-wrap {
+        --default-preview-height: 520px;
       }
     }
 
@@ -432,13 +596,47 @@
             <button class="secondary" id="recreateBtn">初始化空白画板</button>
           </div>
         </div>
-        <div id="algeo-container"></div>
+        <div class="preview-controls">
+          <span class="preview-size">画板尺寸 <span id="previewSize"></span></span>
+          <div class="preview-toolbar" role="group" aria-label="快捷切换画板尺寸">
+            <button class="secondary" type="button" data-width="1280" data-height="720" aria-pressed="false">
+              电脑尺寸
+            </button>
+            <button class="secondary" type="button" data-width="768" data-height="1024" aria-pressed="false">
+              平板尺寸
+            </button>
+            <button class="secondary" type="button" data-width="390" data-height="844" aria-pressed="false">
+              手机尺寸
+            </button>
+          </div>
+        </div>
+        <div class="embed-stage">
+          <div class="embed-preview">
+            <div class="embed-wrap">
+              <div id="algeo-container"></div>
+            </div>
+            <button
+              type="button"
+              class="resize-handle"
+              aria-label="调整画板尺寸"
+              aria-describedby="previewSize"
+              title="拖动或按方向键调整画板尺寸"
+            ></button>
+          </div>
+        </div>
         <input id="fileInput" type="file" accept=".json,.algeo,application/json" hidden />
       </section>
 
-      <aside class="sidebar">
-        <section class="card tabs-card">
-          <div class="tabs" role="tablist" aria-label="AI 示例面板">
+      <aside class="sidebar" aria-label="配置操作面板">
+        <details class="card sidebar-panel" open>
+          <summary class="sidebar-summary" aria-label="配置操作面板">
+            <span class="sidebar-title">配置操作面板</span>
+            <span class="sidebar-action">
+              <span class="sidebar-collapse">收起</span>
+              <span class="sidebar-expand">展开</span>
+            </span>
+          </summary>
+          <div class="tabs" role="tablist" aria-label="配置操作页签">
             <button class="tab-button" type="button" role="tab" aria-selected="true" aria-controls="tab-config"
               data-tab-target="tab-config">配置</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" aria-controls="tab-draft"
@@ -559,11 +757,12 @@
           <h2>调用日志</h2>
           <pre class="console" id="logs">等待操作...</pre>
           </section>
-        </section>
+        </details>
       </aside>
     </div>
   </div>
 
+  <script src="./assets/js/preview-size.js"></script>
   <script src="./assets/js/config.js?v=2"></script>
   <script type="module">
     await window.ALGEO_CONFIG_API.loadSdk();
