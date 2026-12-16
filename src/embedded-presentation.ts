@@ -17,7 +17,6 @@ import {
   type ReplResult,
   type SwitchSlideResult,
   readEmbedAppId,
-  requireHttpHostForAppId,
   validateFontConfig,
 } from './shared';
 
@@ -108,14 +107,13 @@ export class EmbeddedPresentation extends EmbeddedTarget<
 
   private async checkWhitelist(appId: string): Promise<void> {
     if (!appId) {
-      if (isLocalFileHost() || isLocalLoopbackHost()) return;
+      if (isLocalLoopbackHost()) return;
       throw new AlgeoError(
         '正式接入演示模式需要提供 auth.appId。',
         EMBED_ERROR_CODES.MISSING_APP_ID,
       );
     }
 
-    requireHttpHostForAppId(appId);
     const host = window.location.hostname;
     const url = new URL('https://open.dajiaoai.com/console/api/whitelist/check');
     url.searchParams.set('appId', appId);
@@ -135,6 +133,8 @@ export class EmbeddedPresentation extends EmbeddedTarget<
   }
 
   private async ensureWhitelistAccess(methodName: string): Promise<void> {
+    if (isLocalFileHost()) return;
+
     try {
       if (this.whitelistError) throw this.whitelistError;
       this.whitelistCheck ??= this.checkWhitelist(this.appId);

@@ -6,7 +6,6 @@ import {
   isLocalFileHost,
   isLocalLoopbackHost,
   readEmbedAppId,
-  requireHttpHostForAppId,
   MASTER_TEMPLATE_OPERATIONS,
   type MasterTemplateCallbacks,
   type MasterTemplateRequestMessage,
@@ -275,7 +274,6 @@ export class EmbeddedEditor extends EmbeddedTarget<
     baseUrl?: string,
   ): Promise<void> {
     const appId = readEmbedAppId(options.auth);
-    requireHttpHostForAppId(appId);
     if (!appId && !isLocalFileHost() && !isLocalLoopbackHost()) {
       throw new AlgeoError(
         '编辑模式需要提供 auth.appId。',

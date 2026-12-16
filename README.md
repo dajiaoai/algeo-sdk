@@ -37,7 +37,7 @@ npm install @dajiaoai/algeo-sdk
 
 ### 本地使用
 
-通过 `file://` 直接打开本地文件，或通过 `localhost`、`127.0.0.1` 访问本地服务时，演示和编辑模式都可以省略 `auth`。本地联调应用授权时，请使用本地 HTTP 服务并配置 `auth.appId` 和域名白名单。详见 [SDK 鉴权说明](https://open.dajiaoai.com/sdk/2/auth)。
+通过 `file://` 直接打开本地 HTML 时，演示和编辑模式都使用本地嵌入路由。
 
 ```javascript
 const presentation = await createPresentation(container, { shareId: '33TA3484' });

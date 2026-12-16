@@ -4094,11 +4094,6 @@
         }
         return appId;
     }
-    function requireHttpHostForAppId(appId) {
-        if (appId && isLocalFileHost()) {
-            throw new AlgeoError('file:// 没有可校验的宿主域名。请通过本地 HTTP 服务打开页面，将该主机加入应用白名单后重试。', EMBED_ERROR_CODES.BAD_REQUEST);
-        }
-    }
     let requestIdCounter = 0;
     function generateRequestId() {
         return `req-${Date.now()}-${++requestIdCounter}`;
@@ -4214,11 +4209,11 @@
         const mode = normalizeMode(options.mode);
         const path = getEmbedPath(mode);
         const appId = options.auth?.appId?.trim();
-        const localFile = !appId && isLocalFileHost();
+        const localFile = isLocalFileHost();
         const localLoopback = !appId && isLocalLoopbackHost();
         const initialId = options.initialId?.trim();
         const initialPath = initialId ? `/${encodeURIComponent(initialId)}` : '';
-        const routeAppId = appId || (localFile || localLoopback ? 'local' : 'public');
+        const routeAppId = localFile || localLoopback ? 'local' : appId || 'public';
         const src = `${baseUrl}${path}/${encodeURIComponent(routeAppId)}${initialPath}`;
         const params = new URLSearchParams();
         if (mode === 'editor' && options.cameraMode) {
@@ -4595,11 +4590,10 @@
         }
         async checkWhitelist(appId) {
             if (!appId) {
-                if (isLocalFileHost() || isLocalLoopbackHost())
+                if (isLocalLoopbackHost())
                     return;
                 throw new AlgeoError('正式接入演示模式需要提供 auth.appId。', EMBED_ERROR_CODES.MISSING_APP_ID);
             }
-            requireHttpHostForAppId(appId);
             const host = window.location.hostname;
             const url = new URL('https://open.dajiaoai.com/console/api/whitelist/check');
             url.searchParams.set('appId', appId);
@@ -4615,6 +4609,8 @@
             throw new AlgeoError(`白名单校验未通过，appId="${appId}"，host="${host}"。请在开放平台将该主机加入应用白名单后重试。`, EMBED_ERROR_CODES.BAD_REQUEST);
         }
         async ensureWhitelistAccess(methodName) {
+            if (isLocalFileHost())
+                return;
             try {
                 if (this.whitelistError)
                     throw this.whitelistError;
@@ -4839,7 +4835,6 @@
         }
         async initialize(options = {}, baseUrl) {
             const appId = readEmbedAppId(options.auth);
-            requireHttpHostForAppId(appId);
             if (!appId && !isLocalFileHost() && !isLocalLoopbackHost()) {
                 throw new AlgeoError('编辑模式需要提供 auth.appId。', EMBED_ERROR_CODES.MISSING_APP_ID);
             }
