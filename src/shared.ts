@@ -232,12 +232,6 @@ export interface ReadyEvent {
   version: string | null;
 }
 
-export interface EmbedCapabilities {
-  exportOfflineHtml?: boolean;
-  exportOfflineHtmlUi?: boolean;
-  exportOfflineHtmlFileName?: boolean;
-}
-
 export interface ContentChangeEvent {
   type: 'contentChange';
   source:
@@ -597,27 +591,6 @@ export interface ExportLatexResult {
   items: ExportedLatex[];
 }
 
-export type OfflineHtmlExportWarning =
-  | {
-      type: 'image';
-      assetId: string;
-      status: 'invalid' | 'restricted' | 'loadFailed';
-    }
-  | { type: 'fontNotEmbedded'; fontKey: string };
-
-export interface ExportOfflineHtmlResult {
-  blob: Blob;
-  fileName: string;
-  warnings: OfflineHtmlExportWarning[];
-}
-
-export interface ExportOfflineHtmlOptions {
-  /** 文件名，可省略 .html。去掉后缀后的名称也用作页面标题。 */
-  fileName?: string;
-  /** 离线演示界面选项。各项默认显示。 */
-  ui?: Pick<AlgeoPresentationUiConfig, 'logo' | 'pencilToolbar' | 'zoomControl'>;
-}
-
 export interface GetContentResult {
   content: FileContentLatest;
 }
@@ -632,10 +605,6 @@ export interface GetHistoryStateResult {
 export interface DocumentApi {
   loadContent(content: FileContentInput): Promise<void>;
   getContent(): Promise<FileContentLatest>;
-  /** 将当前工程的全部画板导出为一个可离线打开的演示 HTML。 */
-  exportOfflineHtml(
-    options?: ExportOfflineHtmlOptions,
-  ): Promise<ExportOfflineHtmlResult>;
 }
 
 export interface SlidesApi {
@@ -751,9 +720,7 @@ export function isResponseMessage(msg: unknown): msg is EmbedResponseMessage {
   );
 }
 
-export function isReadyMessage(
-  msg: unknown,
-): msg is EmbedReadyMessage & { capabilities?: EmbedCapabilities } {
+export function isReadyMessage(msg: unknown): msg is EmbedReadyMessage {
   return (
     typeof msg === 'object' &&
     msg !== null &&

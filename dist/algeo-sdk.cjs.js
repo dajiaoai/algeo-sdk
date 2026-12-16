@@ -4309,7 +4309,6 @@ class EmbeddedTarget {
     resetRuntimeState() {
         this._ready = false;
         this._version = null;
-        this.capabilities = undefined;
         this.cleanupResizeObserver();
     }
     async init(options) {
@@ -4393,7 +4392,6 @@ class EmbeddedTarget {
                     }
                     this._ready = true;
                     this._version = data.version;
-                    this.capabilities = data.capabilities;
                     this.resize();
                     this.emit('ready', {
                         type: 'ready',
@@ -4432,10 +4430,9 @@ class EmbeddedTarget {
             window.addEventListener('message', this.messageHandler);
         });
     }
-    post(type, payload, options = {}) {
+    post(type, payload) {
         const requestId = generateRequestId();
         const msg = { type, requestId, ...payload };
-        const timeoutMs = options.timeoutMs ?? EMBED_TIMEOUT_MS;
         return new Promise((resolve, reject) => {
             if (this.destroyed) {
                 reject(new AlgeoError('SDK 已销毁', EMBED_ERROR_CODES.DESTROYED));
@@ -4443,12 +4440,6 @@ class EmbeddedTarget {
             }
             if (!this._ready) {
                 reject(new AlgeoError('iframe 未加载完成', EMBED_ERROR_CODES.IFRAME_NOT_READY));
-                return;
-            }
-            const { requiredCapability } = options;
-            if (requiredCapability &&
-                this.capabilities?.[requiredCapability] !== true) {
-                reject(new AlgeoError(`当前内嵌页不支持 ${requiredCapability}，请更新内嵌页。`, EMBED_ERROR_CODES.UNKNOWN_METHOD));
                 return;
             }
             const target = this.iframe?.contentWindow;
@@ -4466,7 +4457,7 @@ class EmbeddedTarget {
                     this.pending.delete(requestId);
                     reject(new AlgeoError('请求超时', EMBED_ERROR_CODES.TIMEOUT));
                 }
-            }, timeoutMs);
+            }, EMBED_TIMEOUT_MS);
         });
     }
     postEvent(type, payload = {}) {
@@ -4685,14 +4676,6 @@ class EmbeddedEditor extends EmbeddedTarget {
         this.uiConfig = {};
         this.document = {
             loadContent: (content) => this.loadContent(content),
-            exportOfflineHtml: (options) => {
-                const { fileName, ui } = options ?? {};
-                let requiredCapability = ui === undefined ? 'exportOfflineHtml' : 'exportOfflineHtmlUi';
-                if (fileName !== undefined) {
-                    requiredCapability = 'exportOfflineHtmlFileName';
-                }
-                return this.post('exportOfflineHtml', { ui, fileName }, { requiredCapability });
-            },
             getContent: async () => {
                 const result = await this.post('getContent', {});
                 this.currentSlideIndex = Math.min(this.currentSlideIndex, Math.max(result.content.slides.length - 1, 0));
