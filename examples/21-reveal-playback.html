@@ -61,6 +61,7 @@
     .button-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
     #skip { grid-column: 1 / -1; }
     #seek { margin-top: 14px; }
+    .hint { margin: 6px 0 0; color: var(--muted); font-size: .8125rem; }
 
     button, input {
       min-height: 40px;
@@ -125,9 +126,10 @@
             <form id="seek">
               <label for="target">步骤编号</label>
               <div class="field-row">
-                <input id="target" placeholder="如 2.5" required>
+                <input id="target" placeholder="如 2" aria-describedby="seek-hint" required>
                 <button type="submit">跳转</button>
               </div>
+              <p class="hint" id="seek-hint">跳转只作用于当前画板，请输入该画板的步骤编号。</p>
             </form>
           </fieldset>
         </div>
@@ -169,19 +171,24 @@
           showError(new Error('请输入分享 ID。'));
           return;
         }
-        const wasDisabled = controls.disabled;
+        let hasLoadedCourseware = !controls.disabled;
         shareControls.disabled = true;
         controls.disabled = true;
         status.removeAttribute('data-error');
         status.textContent = `正在加载课件 ${shareId}…`;
         try {
           await presentation.loadShareById(shareId);
-          status.textContent = `课件 ${shareId} 已加载。`;
-          controls.disabled = false;
+          hasLoadedCourseware = true;
+          if (shareId === shareIdInput.defaultValue) {
+            await presentation.switchSlide(1);
+            status.textContent = `课件 ${shareId} 已加载。当前为第 2 页，可跳到步骤 1、2 或 3。`;
+          } else {
+            status.textContent = `课件 ${shareId} 已加载。`;
+          }
         } catch (error) {
           showError(error);
-          controls.disabled = wasDisabled;
         } finally {
+          controls.disabled = !hasLoadedCourseware;
           shareControls.disabled = false;
         }
       }
