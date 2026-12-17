@@ -144,7 +144,6 @@
                 <label><input type="checkbox" name="logo"> Logo</label>
                 <label><input type="checkbox" name="slidePanel"> 画板列表</label>
                 <label><input type="checkbox" name="pencilToolbar"> 画笔工具栏</label>
-                <label><input type="checkbox" name="zoomControl"> 缩放控件</label>
               </div>
               <button id="reset-ui" type="button">恢复默认界面</button>
             </fieldset>
@@ -238,8 +237,12 @@
 
       function syncUiConfig() {
         const config = presentation.mode.getUiConfig();
-        for (const input of uiInputs) input.checked = config[input.name];
-        return config;
+        const panelConfig = {};
+        for (const input of uiInputs) {
+          input.checked = config[input.name];
+          panelConfig[input.name] = input.checked;
+        }
+        return panelConfig;
       }
 
       const defaultUiConfig = syncUiConfig();
@@ -248,10 +251,11 @@
         return run(`setUiConfig(${JSON.stringify(config)})`, async () => {
           try {
             await presentation.mode.setUiConfig(config);
-          } finally {
+          } catch (error) {
             syncUiConfig();
+            throw error;
           }
-          return presentation.mode.getUiConfig();
+          return syncUiConfig();
         });
       }
 
