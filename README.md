@@ -546,9 +546,9 @@ SDK 将文件内容原样传给主站。
 
 | 方法 | 行为 |
 | ---- | ---- |
-| `presentation.nextStep(options?: { skipAnimation?: boolean })` | 默认播放下一步 Reveal 动画。传 `{ skipAnimation: true }` 直接应用该步的结束状态。当前画板的 Reveal 全部完成后，再调用会进入下一张画板的起始状态。 |
-| `presentation.previousStep()` | 回退一步 Reveal。当前画板处于起始状态时，回到上一张画板的结束状态。 |
-| `presentation.seekReveal(target: string)` | 跳过动画，定位到当前画板的起始状态（`'start'`）、结束状态（`'end'`）或指定 Reveal ID 对应的状态（如 `'2.5'`）。按 ID 定位时会应用 Reveal 顺序中小于或等于目标 ID 的步骤，即使目标 ID 未出现在当前画板。 |
+| `presentation.nextStep(options?: { skipAnimation?: boolean })` | 默认播放课件下一步的动画。传 `{ skipAnimation: true }` 直接应用该步的结束状态。当前画板的步骤全部完成后，再调用会进入下一张画板的起始状态。 |
+| `presentation.previousStep()` | 回退一个课件步骤。当前画板处于起始状态时，回到上一张画板的结束状态。 |
+| `presentation.seekReveal(target: string)` | 跳过动画，定位到当前画板的起始状态（`'start'`）、结束状态（`'end'`）或指定步骤编号对应的状态（如 `'2.5'`）。按编号定位时会应用截至该编号的所有步骤，即使当前画板没有这个编号。 |
 
 三种方法均返回 `Promise<PresentationPlaybackResult>`，结果为 `{ applied: boolean }`。到达演示边界或操作被其他导航打断时，`applied` 可能为 `false`。调用需要支持这些指令的嵌入演示页，旧版页面可能导致请求超时。
 

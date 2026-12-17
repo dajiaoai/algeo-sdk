@@ -4628,17 +4628,17 @@
             await this.ensureWhitelistAccess('switchSlide');
             return this.post('switchSlide', { index });
         }
-        /** 播放下一步 Reveal，当前画板结束后前进到下一张画板。 */
+        /** 播放课件的下一步，当前画板结束后前进到下一张画板。 */
         async nextStep({ skipAnimation } = {}) {
             await this.ensureWhitelistAccess('nextStep');
             return this.post('nextStep', { skipAnimation });
         }
-        /** 回退一步 Reveal，当前画板处于起始状态时回到上一张画板的结束状态。 */
+        /** 回退一个课件步骤，当前画板处于起始状态时回到上一张画板的结束状态。 */
         async previousStep() {
             await this.ensureWhitelistAccess('previousStep');
             return this.post('previousStep', {});
         }
-        /** 跳过动画，定位到当前画板的 'start'、'end' 或指定 Reveal ID 对应的状态。 */
+        /** 跳过动画，定位到当前画板的 'start'、'end' 或指定步骤编号对应的状态。 */
         async seekReveal(target) {
             await this.ensureWhitelistAccess('seekReveal');
             return this.post('seekReveal', { target });

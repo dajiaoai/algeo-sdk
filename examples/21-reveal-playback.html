@@ -123,7 +123,7 @@
               <button id="end" type="button">跳到终点</button>
             </div>
             <form id="seek">
-              <label for="target">Reveal ID</label>
+              <label for="target">步骤编号</label>
               <div class="field-row">
                 <input id="target" placeholder="如 2.5" required>
                 <button type="submit">跳转</button>
@@ -161,7 +161,7 @@
         presentation: { auth: { appId } },
       });
       if (['nextStep', 'previousStep', 'seekReveal'].some((method) => typeof presentation[method] !== 'function')) {
-        throw new Error('当前 SDK 缺少 Reveal 播放方法。请在示例首页切换到支持这些方法的 SDK。');
+        throw new Error('当前 SDK 版本不支持课件播放控制。请在示例首页切换到 SDK 2.18.0 或更高版本。');
       }
       async function loadShare() {
         const shareId = shareIdInput.value.trim();
