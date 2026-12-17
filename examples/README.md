@@ -49,7 +49,7 @@ npx serve examples
 | 18-custom-fonts.html                 | 编辑模式 | 编辑并执行实例化代码，体验自定义字体与系统字体配置 |
 | 19-finite-canvas.html                | 编辑模式 | 读取和设置指定或当前画板的有限画布边界             |
 | 20-repl.html                         | 演示 + 编辑 | 分类体验 REPL 指令 |
-| [动态课件播放控制](21-reveal-playback.html) | 演示模式 | 默认打开课件 `3NMN2ZWF` 的第 2 页，可体验步骤 `1`、`2`、`3`，也可手动加载其他课件 |
+| [动态课件播放控制](21-reveal-playback.html) | 演示模式 | 默认打开课件 `3NMN2ZWF` 的第 2 页，可测试步骤跳转和演示界面配置，也可手动加载其他课件 |
 
 
 ## 全屏支持
