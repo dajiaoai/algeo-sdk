@@ -71,6 +71,7 @@ export type {
   LoadShareByIdResult,
   ModeApi,
   PresentationModeApi,
+  PresentationPlaybackResult,
   ReadyEvent,
   MasterTemplateItem,
   MasterTemplateCallbacks,

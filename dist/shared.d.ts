@@ -249,6 +249,10 @@ export interface SetMasterTemplateResult {
 export interface SwitchSlideResult {
     success: true;
 }
+export interface PresentationPlaybackResult {
+    /** 指令是否生效。到达演示边界或被其他导航操作打断时可能为 false。 */
+    applied: boolean;
+}
 export interface SlideInfo {
     /** 画板索引，从 0 开始。 */
     index: number;

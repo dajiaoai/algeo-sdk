@@ -2,7 +2,7 @@
 
 大角几何内嵌画板 SDK，支持在任意网页中嵌入几何画板，通过 postMessage 与内嵌页通信。
 
-当前版本：**2.17.2**。版本变更与升级注意事项见 [GitHub Release](https://github.com/dajiaoai/algeo-sdk/releases)。
+当前版本：**2.18.0**。版本变更与升级注意事项见 [GitHub Release](https://github.com/dajiaoai/algeo-sdk/releases)。
 
 ## 交流与支持
 
@@ -539,6 +539,25 @@ SDK 将文件内容原样传给主站。
 | `index` | `number` | 画板索引，0 表示第一页 |
 
 **返回值：** `{ success: true }`
+
+---
+
+##### 演示步控制
+
+| 方法 | 行为 |
+| ---- | ---- |
+| `presentation.nextStep(options?: { skipAnimation?: boolean })` | 默认播放下一步 Reveal 动画。传 `{ skipAnimation: true }` 直接应用该步的结束状态。当前画板的 Reveal 全部完成后，再调用会进入下一张画板的起始状态。 |
+| `presentation.previousStep()` | 回退一步 Reveal。当前画板处于起始状态时，回到上一张画板的结束状态。 |
+| `presentation.seekReveal(target: string)` | 跳过动画，定位到当前画板的起始状态（`'start'`）、结束状态（`'end'`）或指定 Reveal ID 对应的状态（如 `'2.5'`）。按 ID 定位时会应用 Reveal 顺序中小于或等于目标 ID 的步骤，即使目标 ID 未出现在当前画板。 |
+
+三种方法均返回 `Promise<PresentationPlaybackResult>`，结果为 `{ applied: boolean }`。到达演示边界或操作被其他导航打断时，`applied` 可能为 `false`。调用需要支持这些指令的嵌入演示页，旧版页面可能导致请求超时。
+
+```ts
+await presentation.switchSlide(1);
+const { applied } = await presentation.seekReveal('2.5');
+```
+
+可在 [动态课件播放控制示例](examples/21-reveal-playback.html) 中体验三种方法。
 
 ---
 

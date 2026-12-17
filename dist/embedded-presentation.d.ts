@@ -1,5 +1,5 @@
 import { EmbeddedTarget } from './embedded-target';
-import { AlgeoError, type AlgeoPresentationCreateOptions, type EmbeddedPresentationEventListenerMap, type EmbeddedPresentationEventMap, type EmbeddedPresentationEventName, type FileContentInput, type GetSlideCountResult, type LoadFileResult, type LoadShareByIdResult, type PresentationModeApi, type ReplResult, type SwitchSlideResult } from './shared';
+import { AlgeoError, type AlgeoPresentationCreateOptions, type EmbeddedPresentationEventListenerMap, type EmbeddedPresentationEventMap, type EmbeddedPresentationEventName, type FileContentInput, type GetSlideCountResult, type LoadFileResult, type LoadShareByIdResult, type PresentationModeApi, type PresentationPlaybackResult, type ReplResult, type SwitchSlideResult } from './shared';
 export declare class EmbeddedPresentation extends EmbeddedTarget<EmbeddedPresentationEventMap, EmbeddedPresentationEventName, EmbeddedPresentationEventListenerMap> {
     readonly mode: PresentationModeApi;
     private appId;
@@ -15,6 +15,14 @@ export declare class EmbeddedPresentation extends EmbeddedTarget<EmbeddedPresent
     loadShareById(id: string): Promise<LoadShareByIdResult>;
     loadFile(content: FileContentInput): Promise<LoadFileResult>;
     switchSlide(index: number): Promise<SwitchSlideResult>;
+    /** 播放下一步 Reveal，当前画板结束后前进到下一张画板。 */
+    nextStep({ skipAnimation }?: {
+        skipAnimation?: boolean;
+    }): Promise<PresentationPlaybackResult>;
+    /** 回退一步 Reveal，当前画板处于起始状态时回到上一张画板的结束状态。 */
+    previousStep(): Promise<PresentationPlaybackResult>;
+    /** 跳过动画，定位到当前画板的 'start'、'end' 或指定 Reveal ID 对应的状态。 */
+    seekReveal(target: string): Promise<PresentationPlaybackResult>;
     getSlideCount(): Promise<GetSlideCountResult>;
     repl(command: string): Promise<ReplResult>;
 }

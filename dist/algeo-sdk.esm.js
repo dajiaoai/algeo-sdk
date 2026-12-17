@@ -4057,7 +4057,7 @@ function logSdk(...entry) {
 }
 
 /** SDK 版本号，构建时由 rollup 注入 */
-const VERSION = '2.17.2';
+const VERSION = '2.18.0';
 const DEFAULT_EMBED_BASE = 'https://dajiaoai.com';
 const DEFAULT_PRESENTATION_PATH = '/embed/present';
 const DEFAULT_EDITOR_PATH = '/embed/edit';
@@ -4621,6 +4621,21 @@ class EmbeddedPresentation extends EmbeddedTarget {
     async switchSlide(index) {
         await this.ensureWhitelistAccess('switchSlide');
         return this.post('switchSlide', { index });
+    }
+    /** 播放下一步 Reveal，当前画板结束后前进到下一张画板。 */
+    async nextStep({ skipAnimation } = {}) {
+        await this.ensureWhitelistAccess('nextStep');
+        return this.post('nextStep', { skipAnimation });
+    }
+    /** 回退一步 Reveal，当前画板处于起始状态时回到上一张画板的结束状态。 */
+    async previousStep() {
+        await this.ensureWhitelistAccess('previousStep');
+        return this.post('previousStep', {});
+    }
+    /** 跳过动画，定位到当前画板的 'start'、'end' 或指定 Reveal ID 对应的状态。 */
+    async seekReveal(target) {
+        await this.ensureWhitelistAccess('seekReveal');
+        return this.post('seekReveal', { target });
     }
     async getSlideCount() {
         await this.ensureWhitelistAccess('getSlideCount');

@@ -49,6 +49,7 @@ npx serve examples
 | 18-custom-fonts.html                 | 编辑模式 | 编辑并执行实例化代码，体验自定义字体与系统字体配置 |
 | 19-finite-canvas.html                | 编辑模式 | 读取和设置指定或当前画板的有限画布边界             |
 | 20-repl.html                         | 演示 + 编辑 | 分类体验 REPL 指令 |
+| [21-reveal-playback.html](21-reveal-playback.html) | 演示模式 | 默认加载分享 ID `3NMN2ZWF`，可手动加载其他课件并体验 Reveal 播放与定位 |
 
 
 ## 全屏支持

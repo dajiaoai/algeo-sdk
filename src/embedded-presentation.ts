@@ -14,6 +14,7 @@ import {
   type LoadFileResult,
   type LoadShareByIdResult,
   type PresentationModeApi,
+  type PresentationPlaybackResult,
   type ReplResult,
   type SwitchSlideResult,
   readEmbedAppId,
@@ -164,6 +165,26 @@ export class EmbeddedPresentation extends EmbeddedTarget<
   async switchSlide(index: number): Promise<SwitchSlideResult> {
     await this.ensureWhitelistAccess('switchSlide');
     return this.post<SwitchSlideResult>('switchSlide', { index });
+  }
+
+  /** 播放下一步 Reveal，当前画板结束后前进到下一张画板。 */
+  async nextStep(
+    { skipAnimation }: { skipAnimation?: boolean } = {},
+  ): Promise<PresentationPlaybackResult> {
+    await this.ensureWhitelistAccess('nextStep');
+    return this.post<PresentationPlaybackResult>('nextStep', { skipAnimation });
+  }
+
+  /** 回退一步 Reveal，当前画板处于起始状态时回到上一张画板的结束状态。 */
+  async previousStep(): Promise<PresentationPlaybackResult> {
+    await this.ensureWhitelistAccess('previousStep');
+    return this.post<PresentationPlaybackResult>('previousStep', {});
+  }
+
+  /** 跳过动画，定位到当前画板的 'start'、'end' 或指定 Reveal ID 对应的状态。 */
+  async seekReveal(target: string): Promise<PresentationPlaybackResult> {
+    await this.ensureWhitelistAccess('seekReveal');
+    return this.post<PresentationPlaybackResult>('seekReveal', { target });
   }
 
   async getSlideCount(): Promise<GetSlideCountResult> {

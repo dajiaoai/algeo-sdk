@@ -13,11 +13,25 @@ test('a file host with an app ID can load a presentation and initialize an edito
     postMessage(message) {
       messages.push(message);
       if (!message.requestId || message.type === 'localFileHostConfirmed') return;
+      if (message.type === 'seekReveal' && message.target === '2..5') {
+        dispatch({
+          type: 'response',
+          requestId: message.requestId,
+          success: false,
+          error: { code: 'INVALID_REVEAL_ID', message: 'Invalid Reveal ID' },
+        });
+        return;
+      }
+      const results = {
+        nextStep: { applied: true },
+        previousStep: { applied: false },
+        seekReveal: { applied: true },
+      };
       dispatch({
         type: 'response',
         requestId: message.requestId,
         success: true,
-        result: { content },
+        result: results[message.type] ?? { content },
       });
     },
   };
@@ -77,6 +91,28 @@ test('a file host with an app ID can load a presentation and initialize an edito
     presentation: { auth },
   });
   assert.equal(iframe.src, `${baseUrl}/embed/present/example-app`);
+
+  await t.test('presentation playback forwards options and handles iframe responses', async () => {
+    const start = messages.length;
+    assert.deepEqual(await loopback.previousStep(), { applied: false });
+    assert.equal(fetch.mock.callCount(), 1);
+    assert.deepEqual(await loopback.nextStep(), { applied: true });
+    assert.deepEqual(await loopback.nextStep({ skipAnimation: true }), { applied: true });
+    for (const target of ['start', 'end', '2.5']) {
+      assert.deepEqual(await loopback.seekReveal(target), { applied: true });
+    }
+    await assert.rejects(loopback.seekReveal('2..5'), { code: 'INVALID_REVEAL_ID' });
+    assert.deepEqual(messages.slice(start).map(({ requestId, ...message }) => message), [
+      { type: 'previousStep' },
+      { type: 'nextStep', skipAnimation: undefined },
+      { type: 'nextStep', skipAnimation: true },
+      { type: 'seekReveal', target: 'start' },
+      { type: 'seekReveal', target: 'end' },
+      { type: 'seekReveal', target: '2.5' },
+      { type: 'seekReveal', target: '2..5' },
+    ]);
+  });
+
   await loopback.loadFile(content);
   assert.equal(fetch.mock.callCount(), 1);
   const whitelistUrl = new URL(fetch.mock.calls[0].arguments[0]);

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>21 动态课件播放控制 - Algeo SDK</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #16243a;
+      background: #f1f5fa;
+      --line: #dce4ee;
+      --muted: #52647d;
+      --accent: #2255c6;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1440px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 54px) 40px; }
+    header { margin-bottom: 22px; }
+    a { color: var(--accent); font-size: .875rem; text-underline-offset: 3px; }
+    h1 { margin: 12px 0 0; font-size: clamp(1.55rem, 3vw, 2.15rem); line-height: 1.2; }
+    h2 { margin: 0; font-size: 1rem; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(270px, 310px);
+      align-items: start;
+      gap: 18px;
+    }
+
+    .panel {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 6px 24px #283d5f0a;
+      overflow: hidden;
+    }
+
+    .panel-title { padding: 15px 18px; border-bottom: 1px solid var(--line); }
+    .board { padding: 12px; background: #e8eef6; }
+    #presentation {
+      aspect-ratio: 16 / 9;
+      border-radius: 7px;
+      overflow: hidden;
+      background: #fff;
+    }
+    #presentation iframe { display: block; }
+
+    .panel-body { padding: 16px; }
+    form { margin: 0; }
+    fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    legend { padding: 0; font-size: .9rem; font-weight: 650; }
+    label { display: block; margin: 0 0 6px; color: var(--muted); font-size: .8125rem; }
+    #load-share label { margin-top: 10px; }
+    #playback { margin-top: 18px; }
+    .field-row, .button-grid { display: grid; gap: 8px; }
+    .field-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .button-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+    #skip { grid-column: 1 / -1; }
+    #seek { margin-top: 14px; }
+
+    button, input {
+      min-height: 40px;
+      padding: 7px 10px;
+      border: 1px solid #c6d3e2;
+      border-radius: 7px;
+      font: inherit;
+      font-size: .875rem;
+    }
+    input { min-width: 0; width: 100%; color: inherit; background: #fbfcfe; }
+    input::placeholder { color: #65758c; }
+    button { color: #263955; background: #f6f8fc; font-weight: 600; cursor: pointer; }
+    button:hover:enabled { border-color: #7799df; background: #ecf2ff; }
+    button:disabled, input:disabled { opacity: .6; cursor: default; }
+    .primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .primary:hover:enabled { color: #fff; background: #1845ac; border-color: #1845ac; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .result { padding: 12px 16px 14px; border-top: 1px solid var(--line); background: #f7f9fc; }
+    .result h3 { margin: 0 0 4px; color: var(--muted); font-size: .8125rem; }
+    #status { display: block; min-height: 1.5em; font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
+    #status[data-error] { color: #991b1b; }
+
+    @media (max-width: 760px) {
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="index.html">← 返回示例列表</a>
+      <h1>动态课件播放控制</h1>
+    </header>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="board-title">
+        <h2 class="panel-title" id="board-title">课件画板</h2>
+        <div class="board"><div id="presentation"></div></div>
+      </section>
+      <aside class="panel" aria-labelledby="controls-title">
+        <h2 class="panel-title" id="controls-title">操作面板</h2>
+        <div class="panel-body">
+          <form id="load-share">
+            <fieldset id="share-controls" disabled>
+              <legend>加载课件</legend>
+              <label for="share-id">分享 ID</label>
+              <div class="field-row">
+                <input id="share-id" value="3NMN2ZWF" required>
+                <button type="submit">加载</button>
+              </div>
+            </fieldset>
+          </form>
+          <fieldset id="playback" disabled>
+            <legend>播放与定位</legend>
+            <div class="button-grid">
+              <button id="previous" type="button">上一步</button>
+              <button id="next" class="primary" type="button">下一步</button>
+              <button id="skip" type="button">下一步（跳过动画）</button>
+              <button id="start" type="button">跳到起点</button>
+              <button id="end" type="button">跳到终点</button>
+            </div>
+            <form id="seek">
+              <label for="target">Reveal ID</label>
+              <div class="field-row">
+                <input id="target" placeholder="如 2.5" required>
+                <button type="submit">跳转</button>
+              </div>
+            </form>
+          </fieldset>
+        </div>
+        <div class="result">
+          <h3 id="result-title">执行结果</h3>
+          <output id="status" role="status" aria-labelledby="result-title">正在初始化演示…</output>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script src="./assets/js/config.js?v=2"></script>
+  <script type="module">
+    const controls = document.getElementById('playback');
+    const shareControls = document.getElementById('share-controls');
+    const shareIdInput = document.getElementById('share-id');
+    const status = document.getElementById('status');
+    const targetInput = document.getElementById('target');
+
+    function showError(error) {
+      status.setAttribute('data-error', '');
+      status.textContent = error.code ? `${error.code} · ${error.message}` : error.message;
+    }
+
+    try {
+      const sdk = await window.ALGEO_CONFIG_API.loadSdk();
+      const { baseUrl, appId } = window.ALGEO_CONFIG;
+      const presentation = await sdk.create(document.getElementById('presentation'), {
+        baseUrl,
+        mode: 'presentation',
+        presentation: { auth: { appId } },
+      });
+      if (['nextStep', 'previousStep', 'seekReveal'].some((method) => typeof presentation[method] !== 'function')) {
+        throw new Error('当前 SDK 缺少 Reveal 播放方法。请在示例首页切换到支持这些方法的 SDK。');
+      }
+      async function loadShare() {
+        const shareId = shareIdInput.value.trim();
+        if (!shareId) {
+          showError(new Error('请输入分享 ID。'));
+          return;
+        }
+        const wasDisabled = controls.disabled;
+        shareControls.disabled = true;
+        controls.disabled = true;
+        status.removeAttribute('data-error');
+        status.textContent = `正在加载课件 ${shareId}…`;
+        try {
+          await presentation.loadShareById(shareId);
+          status.textContent = `课件 ${shareId} 已加载。`;
+          controls.disabled = false;
+        } catch (error) {
+          showError(error);
+          controls.disabled = wasDisabled;
+        } finally {
+          shareControls.disabled = false;
+        }
+      }
+
+      async function run(label, play) {
+        if (controls.disabled) return;
+        controls.disabled = true;
+        shareControls.disabled = true;
+        status.removeAttribute('data-error');
+        status.textContent = `${label} · 执行中…`;
+        try {
+          const { applied } = await play();
+          status.textContent = `${label} → { applied: ${applied} }`;
+        } catch (error) {
+          showError(error);
+        } finally {
+          controls.disabled = false;
+          shareControls.disabled = false;
+        }
+      }
+
+      function seek(target) {
+        return run(`seekReveal(${JSON.stringify(target)})`, () => presentation.seekReveal(target));
+      }
+
+      document.getElementById('previous').onclick = () => run('previousStep()', () => presentation.previousStep());
+      document.getElementById('next').onclick = () => run('nextStep()', () => presentation.nextStep());
+      document.getElementById('skip').onclick = () => run(
+        'nextStep({ skipAnimation: true })', () => presentation.nextStep({ skipAnimation: true }),
+      );
+      document.getElementById('start').onclick = () => seek('start');
+      document.getElementById('end').onclick = () => seek('end');
+      document.getElementById('seek').onsubmit = (event) => {
+        event.preventDefault();
+        return seek(targetInput.value.trim());
+      };
+      document.getElementById('load-share').onsubmit = (event) => {
+        event.preventDefault();
+        if (!shareControls.disabled) return loadShare();
+      };
+      await loadShare();
+    } catch (error) {
+      showError(error);
+    }
+  </script>
+</body>
+</html>
