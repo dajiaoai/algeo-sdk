@@ -13,6 +13,8 @@ export declare abstract class EmbeddedTarget<EventMap extends {
     private messageHandler?;
     private destroyed;
     protected _ready: boolean;
+    protected shareLoaded: boolean;
+    private iframeOrigin;
     protected _version: string | null;
     private resizeObserver?;
     private lastContainerSize;

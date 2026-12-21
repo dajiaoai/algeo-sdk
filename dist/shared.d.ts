@@ -19,6 +19,7 @@ export interface AlgeoSdkOptions {
 export type AlgeoEmbedMode = 'presentation' | 'editor';
 export declare function isLocalFileHost(): boolean;
 export declare function isLocalLoopbackHost(): boolean;
+export declare function isLocalEmbedHost(): boolean;
 export declare function readEmbedAppId(auth?: AlgeoEditorAuthOptions): string;
 export interface AlgeoEditorAuthOptions {
     appId: string;

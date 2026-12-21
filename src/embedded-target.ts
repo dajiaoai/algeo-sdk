@@ -40,6 +40,8 @@ export abstract class EmbeddedTarget<
   private messageHandler?: (e: MessageEvent) => void;
   private destroyed = false;
   protected _ready = false;
+  protected shareLoaded = false;
+  private iframeOrigin = '';
   protected _version: string | null = null;
   private resizeObserver?: ResizeObserver;
   private lastContainerSize: { width: number; height: number } = {
@@ -153,6 +155,7 @@ export abstract class EmbeddedTarget<
         mode: this.embedMode,
       });
       const iframeOrigin = new URL(src, window.location.href).origin;
+      this.iframeOrigin = iframeOrigin;
 
       let settled = false;
       let initTimeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -210,7 +213,7 @@ export abstract class EmbeddedTarget<
       }, EMBED_TIMEOUT_MS);
 
       this.messageHandler = (e: MessageEvent) => {
-        if (e.source !== iframe.contentWindow) {
+        if (e.source !== iframe.contentWindow || e.origin !== iframeOrigin) {
           return;
         }
 
@@ -222,14 +225,14 @@ export abstract class EmbeddedTarget<
         ) {
           iframe.contentWindow?.postMessage(
             { type: 'localFileHostConfirmed', requestId: data.requestId },
-            '*',
+            iframeOrigin,
           );
           return;
         }
         if (
+          this.embedMode === 'editor' &&
           data?.type === 'localLoopbackHostCheck' &&
           typeof data.requestId === 'string' &&
-          !options.auth?.appId?.trim() &&
           isLocalLoopbackHost()
         ) {
           iframe.contentWindow?.postMessage(
@@ -251,11 +254,32 @@ export abstract class EmbeddedTarget<
           );
           return;
         }
+        const shareId = options.initialId?.trim();
+        if (this.embedMode === 'presentation' && shareId &&
+            data?.type === 'presentationShareFailed' && data.shareId === shareId) {
+          finalizeFailure(new AlgeoError(
+            data.message || '加载分享内容失败',
+            EMBED_ERROR_CODES.LOAD_SHARE_FAILED,
+            { shareId },
+          ));
+          return;
+        }
         if (isReadyMessage(data)) {
           if (this._ready) {
             return;
           }
 
+          if (this.embedMode === 'presentation' && shareId) {
+            if (!('loadedShareId' in data) || data.loadedShareId !== shareId) {
+              finalizeFailure(new AlgeoError(
+                '画板未确认目标分享加载成功，请检查主站版本。',
+                EMBED_ERROR_CODES.LOAD_SHARE_FAILED,
+                { shareId },
+              ));
+              return;
+            }
+            this.shareLoaded = true;
+          }
           this._ready = true;
           this._version = data.version;
           this.resize();
@@ -358,7 +382,7 @@ export abstract class EmbeddedTarget<
         reject,
       });
 
-      target.postMessage(msg, '*');
+      target.postMessage(msg, this.iframeOrigin);
       setTimeout(() => {
         if (this.pending.has(requestId)) {
           this.pending.delete(requestId);
@@ -376,7 +400,7 @@ export abstract class EmbeddedTarget<
       return;
     }
 
-    this.iframe?.contentWindow?.postMessage({ type, ...payload }, '*');
+    this.iframe?.contentWindow?.postMessage({ type, ...payload }, this.iframeOrigin);
   }
 
   /**

@@ -3,8 +3,7 @@ import { EmbeddedTarget } from './embedded-target';
 import { safeParseAiStreamEventV1 } from '@dajiaoai/algeo-protocol';
 import {
   AlgeoError,
-  isLocalFileHost,
-  isLocalLoopbackHost,
+  isLocalEmbedHost,
   readEmbedAppId,
   MASTER_TEMPLATE_OPERATIONS,
   type MasterTemplateCallbacks,
@@ -259,7 +258,7 @@ export class EmbeddedEditor extends EmbeddedTarget<
     baseUrl?: string,
   ): Promise<void> {
     const appId = readEmbedAppId(options.auth);
-    if (!appId && !isLocalFileHost() && !isLocalLoopbackHost()) {
+    if (!isLocalEmbedHost() && !appId) {
       throw new AlgeoError(
         '编辑模式需要提供 auth.appId。',
         EMBED_ERROR_CODES.MISSING_APP_ID,

@@ -4078,9 +4078,12 @@
         return ((protocol === 'http:' || protocol === 'https:') &&
             ['localhost', '127.0.0.1'].includes(hostname));
     }
+    function isLocalEmbedHost() {
+        return isLocalFileHost() || isLocalLoopbackHost();
+    }
     function readEmbedAppId(auth) {
         const appId = auth?.appId?.trim() ?? '';
-        if (!appId) {
+        if (!appId && !isLocalEmbedHost()) {
             logSdk('notice', {
                 title: '未配置应用 ID（auth.appId）',
                 lines: [
@@ -4210,16 +4213,16 @@
         const path = getEmbedPath(mode);
         const appId = options.auth?.appId?.trim();
         const localFile = isLocalFileHost();
-        const localLoopback = !appId && isLocalLoopbackHost();
+        const localLoopback = isLocalLoopbackHost();
         const initialId = options.initialId?.trim();
         const initialPath = initialId ? `/${encodeURIComponent(initialId)}` : '';
-        const routeAppId = localFile || localLoopback ? 'local' : appId || 'public';
+        const routeAppId = appId || (mode === 'editor' && (localFile || localLoopback) ? 'local' : 'public');
         const src = `${baseUrl}${path}/${encodeURIComponent(routeAppId)}${initialPath}`;
         const params = new URLSearchParams();
         if (mode === 'editor' && options.cameraMode) {
             params.set('cameraMode', options.cameraMode);
         }
-        if (mode === 'editor' && localFile) {
+        if (localFile) {
             params.set('localFile', '1');
         }
         if (mode === 'editor' && localLoopback) {
@@ -4249,6 +4252,8 @@
             this.listenerBuckets = new Map();
             this.destroyed = false;
             this._ready = false;
+            this.shareLoaded = false;
+            this.iframeOrigin = '';
             this._version = null;
             this.lastContainerSize = {
                 width: 0,
@@ -4325,6 +4330,7 @@
                     mode: this.embedMode,
                 });
                 const iframeOrigin = new URL(src, window.location.href).origin;
+                this.iframeOrigin = iframeOrigin;
                 let settled = false;
                 let initTimeoutId;
                 const finalizeFailure = (error) => {
@@ -4367,19 +4373,19 @@
                     finalizeFailure(new AlgeoError('iframe 初始化超时', EMBED_ERROR_CODES.TIMEOUT));
                 }, EMBED_TIMEOUT_MS);
                 this.messageHandler = (e) => {
-                    if (e.source !== iframe.contentWindow) {
+                    if (e.source !== iframe.contentWindow || e.origin !== iframeOrigin) {
                         return;
                     }
                     const { data } = e;
                     if (data?.type === 'localFileHostCheck' &&
                         typeof data.requestId === 'string' &&
                         isLocalFileHost()) {
-                        iframe.contentWindow?.postMessage({ type: 'localFileHostConfirmed', requestId: data.requestId }, '*');
+                        iframe.contentWindow?.postMessage({ type: 'localFileHostConfirmed', requestId: data.requestId }, iframeOrigin);
                         return;
                     }
-                    if (data?.type === 'localLoopbackHostCheck' &&
+                    if (this.embedMode === 'editor' &&
+                        data?.type === 'localLoopbackHostCheck' &&
                         typeof data.requestId === 'string' &&
-                        !options.auth?.appId?.trim() &&
                         isLocalLoopbackHost()) {
                         iframe.contentWindow?.postMessage({ type: 'localLoopbackHostConfirmed', requestId: data.requestId }, iframeOrigin);
                         return;
@@ -4390,9 +4396,22 @@
                         finalizeFailure(new AlgeoError('白名单校验未通过。请在开放平台将当前主机加入应用白名单后重试。', EMBED_ERROR_CODES.BAD_REQUEST));
                         return;
                     }
+                    const shareId = options.initialId?.trim();
+                    if (this.embedMode === 'presentation' && shareId &&
+                        data?.type === 'presentationShareFailed' && data.shareId === shareId) {
+                        finalizeFailure(new AlgeoError(data.message || '加载分享内容失败', EMBED_ERROR_CODES.LOAD_SHARE_FAILED, { shareId }));
+                        return;
+                    }
                     if (isReadyMessage(data)) {
                         if (this._ready) {
                             return;
+                        }
+                        if (this.embedMode === 'presentation' && shareId) {
+                            if (!('loadedShareId' in data) || data.loadedShareId !== shareId) {
+                                finalizeFailure(new AlgeoError('画板未确认目标分享加载成功，请检查主站版本。', EMBED_ERROR_CODES.LOAD_SHARE_FAILED, { shareId }));
+                                return;
+                            }
+                            this.shareLoaded = true;
                         }
                         this._ready = true;
                         this._version = data.version;
@@ -4455,7 +4474,7 @@
                     resolve: resolve,
                     reject,
                 });
-                target.postMessage(msg, '*');
+                target.postMessage(msg, this.iframeOrigin);
                 setTimeout(() => {
                     if (this.pending.has(requestId)) {
                         this.pending.delete(requestId);
@@ -4468,7 +4487,7 @@
             if (this.destroyed || !this._ready) {
                 return;
             }
-            this.iframe?.contentWindow?.postMessage({ type, ...payload }, '*');
+            this.iframe?.contentWindow?.postMessage({ type, ...payload }, this.iframeOrigin);
         }
         /**
          * 让内嵌页重新测量尺寸并重绘画布：向 iframe 发送 `resize` 事件。
@@ -4529,7 +4548,7 @@
             this.mode = {
                 getUiConfig: () => ({ ...this.uiConfig }),
                 setUiConfig: async (config) => {
-                    await this.ensureWhitelistAccess('setUiConfig');
+                    await this.ensureMethodAccess('setUiConfig');
                     await this.post('setUiConfig', { config });
                     this.uiConfig = {
                         ...this.uiConfig,
@@ -4537,20 +4556,21 @@
                     };
                 },
                 setMasterTemplate: async (template) => {
-                    await this.ensureWhitelistAccess('setMasterTemplate');
+                    await this.ensureMethodAccess('setMasterTemplate');
                     return this.post('setMasterTemplate', { template });
                 },
             };
         }
         async initialize(options = {}, baseUrl) {
-            const appId = readEmbedAppId(options.auth);
+            const shareId = options.shareId?.trim();
+            const appId = options.auth?.appId?.trim() ?? '';
             if (!this.iframe) {
                 this.appId = appId;
                 this.whitelistCheck = undefined;
             }
-            // 未配置应用的部署页面按默认样式展示公开分享。
-            if (!appId && !isLocalFileHost() && !isLocalLoopbackHost()) {
-                await this.init({ baseUrl, initialId: options.shareId });
+            // 非本地宿主无凭据时仅展示。
+            if (!isLocalEmbedHost() && !shareId && !appId) {
+                await this.init({ baseUrl, initialId: shareId });
                 return;
             }
             this.uiConfig = {
@@ -4566,12 +4586,34 @@
             await this.init({
                 baseUrl,
                 auth: options.auth,
-                initialId: options.shareId,
+                initialId: shareId,
             });
-            if (options.fonts) {
-                await this.post('setFontConfig', { config: options.fonts });
+            if (!options.fonts && !options.ui)
+                return;
+            try {
+                await this.ensureMethodAccess('initialize');
+                if (options.fonts) {
+                    await this.post('setFontConfig', { config: options.fonts });
+                }
+                await this.post('setUiConfig', { config: this.uiConfig });
             }
-            await this.post('setUiConfig', { config: this.uiConfig });
+            catch (error) {
+                await this.destroy();
+                throw error;
+            }
+        }
+        resize() {
+            if (!this.ready)
+                return;
+            if (this.hasDirectAccess()) {
+                super.resize();
+                return;
+            }
+            if (!this.appId)
+                return;
+            // resize 为单向通知，校验失败时不发送，业务方法会返回具体错误。
+            this.whitelistCheck ?? (this.whitelistCheck = this.checkWhitelist(this.appId));
+            void this.whitelistCheck.then(() => super.resize(), () => { });
         }
         acceptsEventMessage() {
             return false;
@@ -4581,11 +4623,12 @@
         }
         async checkWhitelist(appId) {
             if (!appId) {
-                if (isLocalLoopbackHost())
-                    return;
-                throw new AlgeoError('正式接入演示模式需要提供 auth.appId。', EMBED_ERROR_CODES.MISSING_APP_ID);
+                throw new AlgeoError('请提供有效的 auth.appId 或加载有效的 shareId。', EMBED_ERROR_CODES.MISSING_APP_ID);
             }
             const host = window.location.hostname;
+            if (!host || !['http:', 'https:'].includes(window.location.protocol)) {
+                throw new AlgeoError('应用白名单校验需要 HTTP(S) 宿主域名。', EMBED_ERROR_CODES.BAD_REQUEST);
+            }
             const url = new URL('https://open.dajiaoai.com/console/api/whitelist/check');
             url.searchParams.set('appId', appId);
             url.searchParams.set('host', host);
@@ -4599,8 +4642,11 @@
             }
             throw new AlgeoError(`白名单校验未通过，appId="${appId}"，host="${host}"。请在开放平台将该主机加入应用白名单后重试。`, EMBED_ERROR_CODES.BAD_REQUEST);
         }
-        async ensureWhitelistAccess(methodName) {
-            if (isLocalFileHost())
+        hasDirectAccess() {
+            return isLocalEmbedHost() || (!this.appId && this.shareLoaded);
+        }
+        async ensureMethodAccess(methodName) {
+            if (this.hasDirectAccess())
                 return;
             try {
                 if (this.whitelistError)
@@ -4611,44 +4657,44 @@
             catch (cause) {
                 if (!(cause instanceof AlgeoError))
                     throw cause;
-                const error = new AlgeoError(`演示模式调用 ${methodName} 被白名单限制。${cause.message}`, cause.code, cause.details);
+                const error = new AlgeoError(`演示模式调用 ${methodName} 鉴权失败。${cause.message}`, cause.code, cause.details);
                 console.error(error);
                 throw error;
             }
         }
         async loadShareById(id) {
-            await this.ensureWhitelistAccess('loadShareById');
+            await this.ensureMethodAccess('loadShareById');
             return this.post('loadShareById', { id });
         }
         async loadFile(content) {
-            await this.ensureWhitelistAccess('loadFile');
+            await this.ensureMethodAccess('loadFile');
             return this.post('loadContent', { content });
         }
         async switchSlide(index) {
-            await this.ensureWhitelistAccess('switchSlide');
+            await this.ensureMethodAccess('switchSlide');
             return this.post('switchSlide', { index });
         }
         /** 播放课件的下一步，当前画板结束后前进到下一张画板。 */
         async nextStep({ skipAnimation } = {}) {
-            await this.ensureWhitelistAccess('nextStep');
+            await this.ensureMethodAccess('nextStep');
             return this.post('nextStep', { skipAnimation });
         }
         /** 回退一个课件步骤，当前画板处于起始状态时回到上一张画板的结束状态。 */
         async previousStep() {
-            await this.ensureWhitelistAccess('previousStep');
+            await this.ensureMethodAccess('previousStep');
             return this.post('previousStep', {});
         }
         /** 跳过动画，定位到当前画板的 'start'、'end' 或指定步骤编号对应的状态。 */
         async seekReveal(target) {
-            await this.ensureWhitelistAccess('seekReveal');
+            await this.ensureMethodAccess('seekReveal');
             return this.post('seekReveal', { target });
         }
         async getSlideCount() {
-            await this.ensureWhitelistAccess('getSlideCount');
+            await this.ensureMethodAccess('getSlideCount');
             return this.post('getSlideCount', {});
         }
         async repl(command) {
-            await this.ensureWhitelistAccess('repl');
+            await this.ensureMethodAccess('repl');
             return this.post('repl', { command });
         }
     }
@@ -4833,7 +4879,7 @@
         }
         async initialize(options = {}, baseUrl) {
             const appId = readEmbedAppId(options.auth);
-            if (!appId && !isLocalFileHost() && !isLocalLoopbackHost()) {
+            if (!isLocalEmbedHost() && !appId) {
                 throw new AlgeoError('编辑模式需要提供 auth.appId。', EMBED_ERROR_CODES.MISSING_APP_ID);
             }
             this.uiConfig = options.ui ? { ...options.ui } : {};

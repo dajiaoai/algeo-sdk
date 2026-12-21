@@ -32,7 +32,8 @@
       }
 
       .back,
-      .hero {
+      .hero,
+      .workspace {
         margin-inline: var(--page-spacing);
       }
 
@@ -326,6 +327,67 @@
         line-height: 1.5;
       }
 
+      .init-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .init-heading h2 {
+        margin: 0;
+      }
+
+      .auth-switch {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 32px;
+        color: #475467;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .auth-switch input {
+        appearance: none;
+        width: 36px;
+        height: 20px;
+        margin: 0;
+        padding: 3px;
+        border-radius: 12px;
+        background: #8994a7;
+        cursor: inherit;
+      }
+
+      .auth-switch input::before {
+        content: '';
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: white;
+      }
+
+      .auth-switch input:checked {
+        background: #2563eb;
+      }
+
+      .auth-switch input:checked::before {
+        transform: translateX(16px);
+      }
+
+      .auth-switch input:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: 3px;
+      }
+
+      #uiHeading {
+        margin-top: 16px;
+      }
+
       .field-label {
         display: block;
         margin-bottom: 7px;
@@ -355,6 +417,9 @@
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 8px;
+      }
+
+      #controlGrid {
         margin-top: 14px;
       }
 
@@ -372,7 +437,14 @@
         cursor: pointer;
       }
 
+      .inline-check:has(input:checked) {
+        border-color: #cfdefa;
+        color: #204b96;
+        background: #f3f7ff;
+      }
+
       .inline-check input {
+        margin: 0;
         accent-color: #2563eb;
       }
 
@@ -494,7 +566,7 @@
         }
 
         .workspace {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
 
         .sidebar {
@@ -506,12 +578,17 @@
         }
       }
 
+      @media (max-width: 340px) {
+        .check-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
       @media (max-width: 520px) {
         .page {
           --page-spacing: 16px;
         }
 
-        .check-grid,
         #controlGrid,
         .toolbar {
           grid-template-columns: 1fr;
@@ -614,10 +691,17 @@
 
           <div class="view-content" id="configView">
             <section class="panel" id="createToolbar">
-              <h2>初始化配置</h2>
+              <div class="init-heading">
+                <h2>初始化配置</h2>
+                <label class="auth-switch">
+                  使用 appId
+                  <input type="checkbox" role="switch" id="useAppId" checked />
+                </label>
+              </div>
               <label class="field-label" for="shareId">分享 ID</label>
               <input type="text" id="shareId" placeholder="可选，留空打开空白画板" />
-              <div class="check-grid">
+              <div class="field-label" id="uiHeading">画板显示选项</div>
+              <div class="check-grid" role="group" aria-labelledby="uiHeading">
                 <label class="inline-check">
                   <input type="checkbox" id="logo" checked />
                   显示 Logo
@@ -685,6 +769,7 @@
       const logEl = document.getElementById('log');
       const statusEl = document.getElementById('status');
       const shareIdEl = document.getElementById('shareId');
+      const useAppIdEl = document.getElementById('useAppId');
       if (shareIdEl) shareIdEl.value = DEFAULT_SHARE_ID;
       const container = document.getElementById('algeo-container');
       const createToolbar = document.getElementById('createToolbar');
@@ -756,13 +841,12 @@ const uiConfig = presentation.mode.getUiConfig();`
 } from '@dajiaoai/algeo-sdk';
 
 const container = document.getElementById('algeo-container')!;
-const { appId, shareId } = window.ALGEO_CONFIG;
+${useAppIdEl.checked ? 'const { appId } = window.ALGEO_CONFIG;\n' : ''}const shareId = ${JSON.stringify(id)};
 
 const presentation: EmbeddedPresentation = await createPresentation(
   container,
   {
-    auth: { appId },
-    shareId,
+${useAppIdEl.checked ? '    auth: { appId },\n' : ''}    shareId,
     ui: {
 ${configLines}
     },
@@ -786,7 +870,7 @@ ${configLines}
         if (!sdk) throw new Error('请先创建 SDK');
         const config = sdk.mode.getUiConfig();
         updateToggleButtons(config);
-        log('getUiConfig: ' + JSON.stringify(config));
+        log('getUiConfig（本地缓存）: ' + JSON.stringify(config));
         return config;
       }
 
@@ -830,6 +914,7 @@ ${configLines}
         };
       });
 
+      useAppIdEl.addEventListener('change', updateCodePreview);
       shareIdEl.addEventListener('input', updateCodePreview);
       uiFields.forEach(({ key }) => {
         document
@@ -853,12 +938,13 @@ ${configLines}
 
       document.getElementById('createBtn').onclick = async () => {
         const id = shareIdEl.value.trim();
+        const usesApp = useAppIdEl.checked && appId?.trim();
         try {
           sdk = await AlgeoSdk.create(container, {
             baseUrl,
             mode: 'presentation',
             presentation: {
-              auth: { appId },
+              ...(usesApp ? { auth: { appId } } : {}),
               shareId: id,
               ui: getInitialUiConfig(),
             },
@@ -868,7 +954,13 @@ ${configLines}
             sdk.ready +
             ', version: ' +
             (sdk.version || '-');
-          log('演示模式初始化完成');
+          const local = location.protocol === 'file:' ||
+            (['http:', 'https:'].includes(location.protocol) &&
+              ['localhost', '127.0.0.1'].includes(location.hostname));
+          if (local) log('本地宿主，免应用和分享鉴权');
+          else if (usesApp) log('已通过应用域名校验');
+          else if (id) log('已通过分享加载校验');
+          else log('未提供 appId 或 shareId，仅展示画板，方法通信已禁用');
           showSdk();
           readUiConfig();
         } catch (e) {

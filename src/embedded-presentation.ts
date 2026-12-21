@@ -2,8 +2,7 @@ import { EmbeddedTarget } from './embedded-target';
 import {
   AlgeoError,
   EMBED_ERROR_CODES,
-  isLocalFileHost,
-  isLocalLoopbackHost,
+  isLocalEmbedHost,
   type AlgeoPresentationCreateOptions,
   type AlgeoPresentationUiConfig,
   type EmbeddedPresentationEventListenerMap,
@@ -17,7 +16,6 @@ import {
   type PresentationPlaybackResult,
   type ReplResult,
   type SwitchSlideResult,
-  readEmbedAppId,
   validateFontConfig,
 } from './shared';
 
@@ -44,7 +42,7 @@ export class EmbeddedPresentation extends EmbeddedTarget<
     this.mode = {
       getUiConfig: () => ({ ...this.uiConfig }),
       setUiConfig: async (config: Partial<AlgeoPresentationUiConfig>) => {
-        await this.ensureWhitelistAccess('setUiConfig');
+        await this.ensureMethodAccess('setUiConfig');
         await this.post('setUiConfig', { config });
         this.uiConfig = {
           ...this.uiConfig,
@@ -52,7 +50,7 @@ export class EmbeddedPresentation extends EmbeddedTarget<
         };
       },
       setMasterTemplate: async (template) => {
-        await this.ensureWhitelistAccess('setMasterTemplate');
+        await this.ensureMethodAccess('setMasterTemplate');
         return this.post('setMasterTemplate', { template });
       },
     };
@@ -62,14 +60,15 @@ export class EmbeddedPresentation extends EmbeddedTarget<
     options: AlgeoPresentationCreateOptions = {},
     baseUrl?: string,
   ): Promise<void> {
-    const appId = readEmbedAppId(options.auth);
+    const shareId = options.shareId?.trim();
+    const appId = options.auth?.appId?.trim() ?? '';
     if (!this.iframe) {
       this.appId = appId;
       this.whitelistCheck = undefined;
     }
-    // 未配置应用的部署页面按默认样式展示公开分享。
-    if (!appId && !isLocalFileHost() && !isLocalLoopbackHost()) {
-      await this.init({ baseUrl, initialId: options.shareId });
+    // 非本地宿主无凭据时仅展示。
+    if (!isLocalEmbedHost() && !shareId && !appId) {
+      await this.init({ baseUrl, initialId: shareId });
       return;
     }
 
@@ -88,14 +87,32 @@ export class EmbeddedPresentation extends EmbeddedTarget<
     await this.init({
       baseUrl,
       auth: options.auth,
-      initialId: options.shareId,
+      initialId: shareId,
     });
 
-    if (options.fonts) {
-      await this.post('setFontConfig', { config: options.fonts });
+    if (!options.fonts && !options.ui) return;
+    try {
+      await this.ensureMethodAccess('initialize');
+      if (options.fonts) {
+        await this.post('setFontConfig', { config: options.fonts });
+      }
+      await this.post('setUiConfig', { config: this.uiConfig });
+    } catch (error) {
+      await this.destroy();
+      throw error;
     }
+  }
 
-    await this.post('setUiConfig', { config: this.uiConfig });
+  override resize(): void {
+    if (!this.ready) return;
+    if (this.hasDirectAccess()) {
+      super.resize();
+      return;
+    }
+    if (!this.appId) return;
+    // resize 为单向通知，校验失败时不发送，业务方法会返回具体错误。
+    this.whitelistCheck ??= this.checkWhitelist(this.appId);
+    void this.whitelistCheck.then(() => super.resize(), () => {});
   }
 
   protected override acceptsEventMessage(): boolean {
@@ -108,14 +125,19 @@ export class EmbeddedPresentation extends EmbeddedTarget<
 
   private async checkWhitelist(appId: string): Promise<void> {
     if (!appId) {
-      if (isLocalLoopbackHost()) return;
       throw new AlgeoError(
-        '正式接入演示模式需要提供 auth.appId。',
+        '请提供有效的 auth.appId 或加载有效的 shareId。',
         EMBED_ERROR_CODES.MISSING_APP_ID,
       );
     }
 
     const host = window.location.hostname;
+    if (!host || !['http:', 'https:'].includes(window.location.protocol)) {
+      throw new AlgeoError(
+        '应用白名单校验需要 HTTP(S) 宿主域名。',
+        EMBED_ERROR_CODES.BAD_REQUEST,
+      );
+    }
     const url = new URL('https://open.dajiaoai.com/console/api/whitelist/check');
     url.searchParams.set('appId', appId);
     url.searchParams.set('host', host);
@@ -133,8 +155,12 @@ export class EmbeddedPresentation extends EmbeddedTarget<
     );
   }
 
-  private async ensureWhitelistAccess(methodName: string): Promise<void> {
-    if (isLocalFileHost()) return;
+  private hasDirectAccess(): boolean {
+    return isLocalEmbedHost() || (!this.appId && this.shareLoaded);
+  }
+
+  private async ensureMethodAccess(methodName: string): Promise<void> {
+    if (this.hasDirectAccess()) return;
 
     try {
       if (this.whitelistError) throw this.whitelistError;
@@ -143,7 +169,7 @@ export class EmbeddedPresentation extends EmbeddedTarget<
     } catch (cause) {
       if (!(cause instanceof AlgeoError)) throw cause;
       const error = new AlgeoError(
-        `演示模式调用 ${methodName} 被白名单限制。${cause.message}`,
+        `演示模式调用 ${methodName} 鉴权失败。${cause.message}`,
         cause.code,
         cause.details,
       );
@@ -153,17 +179,17 @@ export class EmbeddedPresentation extends EmbeddedTarget<
   }
 
   async loadShareById(id: string): Promise<LoadShareByIdResult> {
-    await this.ensureWhitelistAccess('loadShareById');
+    await this.ensureMethodAccess('loadShareById');
     return this.post<LoadShareByIdResult>('loadShareById', { id });
   }
 
   async loadFile(content: FileContentInput): Promise<LoadFileResult> {
-    await this.ensureWhitelistAccess('loadFile');
+    await this.ensureMethodAccess('loadFile');
     return this.post<LoadFileResult>('loadContent', { content });
   }
 
   async switchSlide(index: number): Promise<SwitchSlideResult> {
-    await this.ensureWhitelistAccess('switchSlide');
+    await this.ensureMethodAccess('switchSlide');
     return this.post<SwitchSlideResult>('switchSlide', { index });
   }
 
@@ -171,29 +197,29 @@ export class EmbeddedPresentation extends EmbeddedTarget<
   async nextStep(
     { skipAnimation }: { skipAnimation?: boolean } = {},
   ): Promise<PresentationPlaybackResult> {
-    await this.ensureWhitelistAccess('nextStep');
+    await this.ensureMethodAccess('nextStep');
     return this.post<PresentationPlaybackResult>('nextStep', { skipAnimation });
   }
 
   /** 回退一个课件步骤，当前画板处于起始状态时回到上一张画板的结束状态。 */
   async previousStep(): Promise<PresentationPlaybackResult> {
-    await this.ensureWhitelistAccess('previousStep');
+    await this.ensureMethodAccess('previousStep');
     return this.post<PresentationPlaybackResult>('previousStep', {});
   }
 
   /** 跳过动画，定位到当前画板的 'start'、'end' 或指定步骤编号对应的状态。 */
   async seekReveal(target: string): Promise<PresentationPlaybackResult> {
-    await this.ensureWhitelistAccess('seekReveal');
+    await this.ensureMethodAccess('seekReveal');
     return this.post<PresentationPlaybackResult>('seekReveal', { target });
   }
 
   async getSlideCount(): Promise<GetSlideCountResult> {
-    await this.ensureWhitelistAccess('getSlideCount');
+    await this.ensureMethodAccess('getSlideCount');
     return this.post<GetSlideCountResult>('getSlideCount', {});
   }
 
   async repl(command: string): Promise<ReplResult> {
-    await this.ensureWhitelistAccess('repl');
+    await this.ensureMethodAccess('repl');
     return this.post<ReplResult>('repl', { command });
   }
 }

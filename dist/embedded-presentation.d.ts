@@ -8,10 +8,12 @@ export declare class EmbeddedPresentation extends EmbeddedTarget<EmbeddedPresent
     private uiConfig;
     constructor(container: HTMLElement);
     initialize(options?: AlgeoPresentationCreateOptions, baseUrl?: string): Promise<void>;
+    resize(): void;
     protected acceptsEventMessage(): boolean;
     setWhitelistError(error: AlgeoError): void;
     private checkWhitelist;
-    private ensureWhitelistAccess;
+    private hasDirectAccess;
+    private ensureMethodAccess;
     loadShareById(id: string): Promise<LoadShareByIdResult>;
     loadFile(content: FileContentInput): Promise<LoadFileResult>;
     switchSlide(index: number): Promise<SwitchSlideResult>;

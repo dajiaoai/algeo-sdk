@@ -59,9 +59,13 @@ export function isLocalLoopbackHost(): boolean {
   );
 }
 
+export function isLocalEmbedHost(): boolean {
+  return isLocalFileHost() || isLocalLoopbackHost();
+}
+
 export function readEmbedAppId(auth?: AlgeoEditorAuthOptions): string {
   const appId = auth?.appId?.trim() ?? '';
-  if (!appId) {
+  if (!appId && !isLocalEmbedHost()) {
     logSdk('notice', {
       title: '未配置应用 ID（auth.appId）',
       lines: [
@@ -854,17 +858,18 @@ export function buildEmbedSrc(options: EmbedInitOptions): string {
   const path = getEmbedPath(mode);
   const appId = options.auth?.appId?.trim();
   const localFile = isLocalFileHost();
-  const localLoopback = !appId && isLocalLoopbackHost();
+  const localLoopback = isLocalLoopbackHost();
   const initialId = options.initialId?.trim();
   const initialPath = initialId ? `/${encodeURIComponent(initialId)}` : '';
 
-  const routeAppId = localFile || localLoopback ? 'local' : appId || 'public';
+  const routeAppId =
+    appId || (mode === 'editor' && (localFile || localLoopback) ? 'local' : 'public');
   const src = `${baseUrl}${path}/${encodeURIComponent(routeAppId)}${initialPath}`;
   const params = new URLSearchParams();
   if (mode === 'editor' && options.cameraMode) {
     params.set('cameraMode', options.cameraMode);
   }
-  if (mode === 'editor' && localFile) {
+  if (localFile) {
     params.set('localFile', '1');
   }
   if (mode === 'editor' && localLoopback) {

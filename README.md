@@ -37,7 +37,7 @@ npm install @dajiaoai/algeo-sdk
 
 ### 本地使用
 
-通过 `file://` 直接打开本地 HTML 时，演示和编辑模式都使用本地嵌入路由。
+宿主为 `file://`、`localhost` 或 `127.0.0.1` 时，演示和编辑模式都可以省略 `auth` 和 `shareId`。
 
 ```javascript
 const presentation = await createPresentation(container, { shareId: '33TA3484' });
