@@ -328,6 +328,7 @@
       }
 
       .init-heading {
+        position: relative;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -338,6 +339,52 @@
 
       .init-heading h2 {
         margin: 0;
+      }
+
+      .auth-controls {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .auth-controls .auth-help {
+        display: grid;
+        place-items: center;
+        min-height: 32px;
+        width: 32px;
+        padding: 0;
+        background: transparent;
+        color: #667085;
+        transform: none;
+      }
+
+      .auth-help:hover,
+      .auth-help:focus-visible {
+        color: #2563eb;
+      }
+
+      .auth-tooltip {
+        position: absolute;
+        z-index: 2;
+        top: 100%;
+        right: 0;
+        width: min(100%, 320px);
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: #172033;
+        color: white;
+        box-shadow: 0 6px 18px rgb(30 50 90 / 18%);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .auth-tooltip p {
+        margin: 0;
+      }
+
+      .auth-tooltip p + p {
+        margin-top: 6px;
+        color: #cbd5e1;
       }
 
       .auth-switch {
@@ -693,10 +740,24 @@
             <section class="panel" id="createToolbar">
               <div class="init-heading">
                 <h2>初始化配置</h2>
-                <label class="auth-switch">
-                  使用 appId
-                  <input type="checkbox" role="switch" id="useAppId" checked />
-                </label>
+                <div class="auth-controls">
+                  <div id="authHelp">
+                    <button type="button" class="auth-help" aria-label="演示模式鉴权说明" aria-describedby="authTooltip">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M9 9a3 3 0 1 1 4.5 2.6C12.5 12.2 12 12.7 12 14M12 17h.01" />
+                      </svg>
+                    </button>
+                    <div class="auth-tooltip" id="authTooltip" role="tooltip" hidden>
+                      <p>传入 appId 时，当前域名必须在应用白名单内。未传 appId 时，必须用有效的 shareId 成功加载分享。</p>
+                      <p>file://、localhost 和 127.0.0.1 免鉴权。</p>
+                    </div>
+                  </div>
+                  <label class="auth-switch">
+                    使用 appId
+                    <input type="checkbox" role="switch" id="useAppId" checked />
+                  </label>
+                </div>
               </div>
               <label class="field-label" for="shareId">分享 ID</label>
               <input type="text" id="shareId" placeholder="可选，留空打开空白画板" />
@@ -764,6 +825,23 @@
     <script src="./assets/js/preview-size.js"></script>
     <script src="./assets/js/config.js?v=2"></script>
     <script type="module">
+      const authHelp = document.getElementById('authHelp');
+      const authTooltip = document.getElementById('authTooltip');
+      const helpButton = authHelp.querySelector('button');
+      const showHelp = () => { authTooltip.hidden = false; };
+      const hideHelp = () => { authTooltip.hidden = true; };
+      authHelp.addEventListener('mouseenter', showHelp);
+      authHelp.addEventListener('mouseleave', hideHelp);
+      helpButton.addEventListener('focus', showHelp);
+      helpButton.addEventListener('click', showHelp);
+      helpButton.addEventListener('blur', hideHelp);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') hideHelp();
+      });
+      document.addEventListener('pointerdown', (event) => {
+        if (!authHelp.contains(event.target)) hideHelp();
+      });
+
       await window.ALGEO_CONFIG_API.loadSdk();
       const { baseUrl, appId, shareId: DEFAULT_SHARE_ID } = window.ALGEO_CONFIG;
       const logEl = document.getElementById('log');
