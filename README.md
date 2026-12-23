@@ -463,6 +463,7 @@ const presentation = await create(container, {
 | `ready`   | `boolean`             | 是否已就绪（收到 iframe ready 通知） |
 | `version` | `string \| null`      | 内嵌页协议版本                       |
 | `mode`    | `PresentationModeApi` | 演示模式展示控制能力                 |
+| `source` | `SourceApi` | [画板源码编辑](#source-edit)，构建后返回工程 |
 
 #### 事件订阅
 
@@ -597,6 +598,7 @@ const { output } = await presentation.repl('list');
 | `document` | `DocumentApi` | 画板文件相关能力                     |
 | `slides`   | `SlidesApi`   | 多画板管理能力                       |
 | `history`  | `HistoryApi`  | 历史记录能力                         |
+| `source` | `SourceApi` | [画板源码编辑](#source-edit)，构建时提交修改 |
 | `mode`     | `ModeApi`     | 编辑器展示模式控制                   |
 | `ai`       | `AiApi`       | AI 对话流式响应透传能力              |
 
@@ -810,6 +812,58 @@ SDK 内部已通过 `ResizeObserver` 在容器从隐藏（`display:none`，尺�
 ##### `presentation.destroy(): Promise<void>`
 
 销毁实例，移除 iframe 与事件监听，并拒绝所有未完成的 pending 请求。
+
+---
+
+### Source Edit
+
+
+演示和编辑实例都提供 `source` 属性。两种模式的区别在于默认打开的内容，以及构建后是否更新当前画板。
+
+
+#### 方法与参数
+
+| 方法 | 输入与返回值 |
+| --- | --- |
+| `source.open(content?)` | 可传入已解析的工程对象。返回 `workspaceId`、`pageCount` 和 `pages`。每个实例只保留一个工作区，重新打开会使旧 ID 失效。 |
+| `source.compile(input)` | 检查单页源码和样式，返回 `success`、`page` 和 `diagnostics`。 |
+| `source.query({ ...input, commands })` | 按顺序执行只读查询。数组中每项限一条 `eval` 或 `check_style` 命令，逐条结果见 `results`。 |
+| `source.render({ ...input, format, scale })` | 生成单页预览。格式可选 `png`（默认）或 `jpg`，缩放范围 0.5–4，默认 1。成功时 `image` 包含 `dataUrl`、`width` 和 `height`。 |
+| `source.build({ workspaceId, pages, historyLabel? })` | 构建整个工程，成功时返回 `content`，可序列化为 `.algeo` 文件。`historyLabel` 仅在编辑模式生效。 |
+
+单页输入 `input` 由 `workspaceId` 和完整的页面字段 `page`、`originId`、`source`、`style` 组成。编译、查询和预览都读取本次提交的文本，不会修改当前画板。
+
+**构建时请提交全部页面**（1–100 页）。未提交的页面会被移除。重排后从 1 开始连续编号，保留原页的 `originId`，新增页使用 `null`。
+
+#### 演示模式下创建并预览线段
+
+以下示例在本地 HTML 页面运行，`container` 为有实际宽高的容器。
+
+```ts
+const board = await AlgeoSdk.createPresentation(container)
+const { workspaceId, pages } = await board.source.open()
+const page = pages[0]
+page.source = [
+  'mode 2d',
+  'view_bounds (-4, 4, -3, 3, 80)',
+  'def A := Point(0, 0)',
+  'def B := Point(3, 0)',
+  'def AB := Segment(A, B)',
+].join('\n')
+page.style = 'AB { color: #2563EB; }'
+const input = { ...page, workspaceId }
+const check = await board.source.compile(input)
+if (!check.success) throw new Error(JSON.stringify(check.diagnostics))
+const query = await board.source.query({ ...input, commands: ['eval AB.length', 'check_style #AB'] })
+console.log(query.results)
+const preview = await board.source.render({ ...input, format: 'png', scale: 1 })
+if (preview.success) console.log(preview.image.width, preview.image.height)
+const result = await board.source.build({ workspaceId, pages })
+if (result.success) await board.loadFile(result.content)
+```
+
+
+源码错误通过 `success: false` 和 `diagnostics` 返回。参数无效、鉴权失败或工作区过期时，Promise 会被拒绝。如果编辑期间画板发生变化，`build()` 会报 `SOURCE_CONFLICT`。请保留草稿，重新调用 `open()` 读取最新画板，合并后再提交。写回云端文件时仍需按下载版本检查冲突。
 
 ---
 

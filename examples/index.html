@@ -1179,6 +1179,15 @@
               <span class="tag presentation">课件</span><span>打开示例</span>
             </div>
           </a>
+          <a class="example" href="22-source-edit?mode=presentation" target="_blank" rel="noopener">
+            <div>
+              <h3>22 画板源码编辑</h3>
+              <span>打开工程，修改源码与样式，查询几何关系，预览并导出</span>
+            </div>
+            <div class="meta">
+              <span class="tag presentation">演示</span><span>打开示例</span>
+            </div>
+          </a>
         </div>
       </section>
 
@@ -1308,10 +1317,27 @@
               <span class="tag editor">REPL</span><span>打开示例</span>
             </div>
           </a>
+          <a class="example" href="22-source-edit?mode=editor" target="_blank" rel="noopener">
+            <div>
+              <h3>22 画板源码编辑</h3>
+              <span>修改源码与样式，构建后一次提交多页变化，体验撤销与重做</span>
+            </div>
+            <div class="meta">
+              <span class="tag editor">Source</span><span>打开示例</span>
+            </div>
+          </a>
         </div>
       </section>
     </div>
   </main>
+  <script>
+    // serve redirects .html URLs without their query. Only file URLs need the extension.
+    if (location.protocol === 'file:') {
+      for (const link of document.querySelectorAll('a[href^="22-source-edit?"]')) {
+        link.href = link.href.replace('22-source-edit?', '22-source-edit.html?');
+      }
+    }
+  </script>
   <aside class="developer-group" id="developerGroup" aria-label="开发者交流群二维码">
     <button class="developer-group__close" id="developerGroupClose" type="button" aria-label="关闭开发者交流群二维码">&times;</button>
     <span class="developer-group__eyebrow">OPEN-DINO</span>

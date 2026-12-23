@@ -1,3 +1,4 @@
+import type { SourceApi } from './source';
 import { executeMasterTemplateCallback } from './master-templates';
 import { EmbeddedTarget } from './embedded-target';
 import { safeParseAiStreamEventV1 } from '@dajiaoai/algeo-protocol';
@@ -71,6 +72,22 @@ export class EmbeddedEditor extends EmbeddedTarget<
   private resourceLibrary?: ResourceLibraryProvider;
   private readonly resourceLibraryRequests = new Map<string, AbortController>();
   readonly document: DocumentApi;
+  readonly source: SourceApi = {
+    open: content => this.sourceRequest('open', { content }),
+    compile: input => this.sourceRequest('compile', input),
+    query: input => this.sourceRequest('query', input),
+    render: input => this.sourceRequest('render', input),
+    build: input => this.sourceRequest('build', input),
+  };
+
+  private async sourceRequest<T>(operation: keyof SourceApi, input: object): Promise<T> {
+    const result = await this.post<{ value: T; state: EditorReplState }>(
+      'sourceEdit', { operation, input },
+    );
+    this.applyReplState(result.state);
+    return result.value;
+  }
+
   readonly slides: SlidesApi;
   readonly history: HistoryApi;
   readonly mode: ModeApi;

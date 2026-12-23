@@ -24,6 +24,10 @@ test('local hosts take priority in both modes and remote hosts require credentia
         return;
       }
       const results = {
+        sourceEdit: iframe.src.includes('/embed/edit/') ? {
+          value: { success: true },
+          state: { slideCount: 2, currentSlideIndex: 1, historyCount: 1, historyCurrentIndex: 0 },
+        } : { content },
         nextStep: { applied: true },
         previousStep: { applied: false },
         seekReveal: { applied: true },
@@ -80,7 +84,15 @@ test('local hosts take priority in both modes and remote hosts require credentia
       const presentation = await open({ ...credentials, ui: { logo: false } });
       await presentation.loadFile(content);
       await presentation.mode.setUiConfig({ logo: true });
-      await presentation.repl('source edit');
+      await presentation.repl('help');
+      for (const operation of ['open', 'compile', 'query', 'render', 'build']) {
+        const input = { workspaceId: 'test', page: 1 };
+        assert.deepEqual(await presentation.source[operation](input), { content });
+        const message = messages.at(-1);
+        assert.equal(message.type, 'sourceEdit');
+        assert.equal(message.operation, operation);
+        assert.deepEqual(message.input, operation === 'open' ? { content: input } : input);
+      }
       assert.ok(messages.slice(start).some(m => m.type === 'loadContent'));
       if (file) assert.ok(messages.slice(start).some(m => m.type === 'localFileHostConfirmed'));
       await presentation.destroy();
@@ -90,6 +102,10 @@ test('local hosts take priority in both modes and remote hosts require credentia
       const flag = file ? 'localFile' : 'localLoopback';
       assert.equal(iframe.src, `${baseUrl}/embed/edit/${credentials.auth?.appId ?? 'local'}?${flag}=1`);
       assert.ok(messages.slice(beforeEditor).some(m => m.type === flag + 'HostConfirmed'));
+      assert.deepEqual(await editor.source.build({ workspaceId: 'w', pages: [] }), { success: true });
+      assert.equal(editor.history.getCount(), 1);
+      assert.equal(editor.history.canUndo(), true);
+      assert.equal(editor.slides.getCount(), 2);
       await editor.destroy();
       assert.equal(fetch.mock.callCount(), 0);
     }

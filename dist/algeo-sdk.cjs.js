@@ -4532,8 +4532,19 @@ class EmbeddedTarget {
 }
 
 class EmbeddedPresentation extends EmbeddedTarget {
+    async sourceRequest(operation, input) {
+        await this.ensureMethodAccess('source.' + operation);
+        return this.post('sourceEdit', { operation, input });
+    }
     constructor(container) {
         super(container, 'presentation');
+        this.source = {
+            open: content => this.sourceRequest('open', { content }),
+            compile: input => this.sourceRequest('compile', input),
+            query: input => this.sourceRequest('query', input),
+            render: input => this.sourceRequest('render', input),
+            build: input => this.sourceRequest('build', input),
+        };
         this.appId = '';
         this.uiConfig = {
             logo: true,
@@ -4725,11 +4736,23 @@ async function executeMasterTemplateCallback(callbacks, operation, args) {
 }
 
 class EmbeddedEditor extends EmbeddedTarget {
+    async sourceRequest(operation, input) {
+        const result = await this.post('sourceEdit', { operation, input });
+        this.applyReplState(result.state);
+        return result.value;
+    }
     constructor(container) {
         super(container, 'editor');
         this.masterTemplates = {};
         this.masterTemplateRequests = new Set();
         this.resourceLibraryRequests = new Map();
+        this.source = {
+            open: content => this.sourceRequest('open', { content }),
+            compile: input => this.sourceRequest('compile', input),
+            query: input => this.sourceRequest('query', input),
+            render: input => this.sourceRequest('render', input),
+            build: input => this.sourceRequest('build', input),
+        };
         this.currentSlideIndex = 0;
         this.slideCount = 0;
         this.historyCount = 0;

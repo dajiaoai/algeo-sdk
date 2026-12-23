@@ -1,3 +1,4 @@
+import type { SourceApi } from './source';
 import { EmbeddedTarget } from './embedded-target';
 import { type AiApi, type AiCancelEvent, type ReplResult, type AlgeoEditorCreateOptions, type ContentChangeEvent, type DocumentApi, type EmbedRequestMessage, type EmbeddedEditorEventListenerMap, type EmbeddedEditorEventMap, type EmbeddedEditorEventName, type HistoryApi, type ModeApi, type SaveEvent, type SlidesApi } from './shared';
 export declare class EmbeddedEditor extends EmbeddedTarget<EmbeddedEditorEventMap, EmbeddedEditorEventName, EmbeddedEditorEventListenerMap> {
@@ -6,6 +7,8 @@ export declare class EmbeddedEditor extends EmbeddedTarget<EmbeddedEditorEventMa
     private resourceLibrary?;
     private readonly resourceLibraryRequests;
     readonly document: DocumentApi;
+    readonly source: SourceApi;
+    private sourceRequest;
     readonly slides: SlidesApi;
     readonly history: HistoryApi;
     readonly mode: ModeApi;

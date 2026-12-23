@@ -50,6 +50,7 @@ npx serve examples
 | 19-finite-canvas.html                | 编辑模式 | 读取和设置指定或当前画板的有限画布边界             |
 | 20-repl.html                         | 演示 + 编辑 | 分类体验 REPL 指令 |
 | [动态课件播放控制](21-reveal-playback.html) | 演示模式 | 默认打开课件 `3NMN2ZWF` 的第 2 页，可测试步骤跳转和演示界面配置，也可手动加载其他课件 |
+| [画板源码编辑](22-source-edit.html) / [编辑历史](22-source-edit.html?mode=editor) | 演示、编辑模式 | 打开多页工程，编译、查询、渲染和导出。须配置支持 sourceEdit 的嵌入页和本地构建 SDK |
 
 
 ## 全屏支持

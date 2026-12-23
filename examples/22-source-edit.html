@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>22 画板源码编辑 · Algeo SDK</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin:0; background:#f2f5fa; color:#172943; font:15px/1.55 system-ui,sans-serif }
+    main { max-width:1920px; margin:auto; padding:18px clamp(16px,2.3vw,42px) 76px }
+    header,.row { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+    header { justify-content:space-between; margin:14px 0 8px }
+    h1,h2,p,pre { margin:0 }
+    h1 { font-size:clamp(24px,3vw,32px); letter-spacing:-.03em }
+    h2 { font-size:17px }
+    p,small { color:#53667e }
+    a { color:#2255c6; text-underline-offset:3px }
+    button,select { cursor:pointer; color:#224573; background:white; border:1px solid #c6d3e5; border-radius:8px; font:inherit; padding:7px 13px }
+    button:hover:not(:disabled) { border-color:#2255c6; box-shadow:0 2px 6px #17294312 }
+    button:disabled { opacity:.55; cursor:default }
+    .primary { color:white; background:#2255c6; border-color:#2255c6 }
+    fieldset { padding:0; margin:0; border:none; min-width:0 }
+    section { min-width:0; border:1px solid #d8e1ee; background:white; border-radius:14px; padding:18px }
+    .spread { justify-content:space-between }
+    label { display:block; font-weight:600; margin:14px 0 6px; font-size:14px }
+    textarea,pre,code { font:14px/1.55 Consolas,monospace }
+    textarea,pre { width:100%; padding:12px; border-radius:8px; border:1px solid #dce4ef; background:#f8fafc; color:#193555 }
+    textarea { resize:vertical; display:block; tab-size:2 }
+    textarea:focus { outline:2px solid #759ef1 }
+    pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow:auto; margin-top:10px }
+    .grid { display:grid; grid-template-columns:minmax(0,1fr) clamp(370px,33vw,560px); gap:16px; margin-top:14px; --height:clamp(540px,calc(100dvh - 245px),960px) }
+    .canvas,.panel { display:flex; flex-direction:column; height:var(--height) }
+    #title { overflow-wrap:anywhere }
+    #mode { color:#2255c6 }
+    .panel-head { border-bottom:1px solid #dce4ef; padding-bottom:10px }
+    .page-control { display:flex; align-items:center; gap:6px; margin:0 }
+    [role="tablist"] { display:flex; background:#edf2f9; border-radius:9px; padding:3px }
+    [role="tab"] { color:#516480; border:0; background:transparent; padding:6px 22px; font-weight:600 }
+    [role="tab"][aria-selected="true"] { color:#174fbd; background:white; box-shadow:0 1px 5px #1d376421 }
+    #tools { flex:1; min-height:0; overflow:auto }
+    [role="tabpanel"]:not([hidden]) { display:flex; flex-direction:column; height:100%; min-height:0 }
+    #source { flex:3; min-height:125px }
+    #style { flex:1; min-height:84px }
+    #commands { min-height:88px }
+    #output { flex:1; min-height:80px; max-height:none }
+    #check-panel { overflow:auto }
+    #check-panel small { margin-top:8px }
+    #execute-panel button { flex:1 }
+    #tools textarea { resize:none; font-size:13px }
+    #stage { position:relative; flex:1; min-height:0; margin:12px 0 8px; border:1px solid #dce4ef; border-radius:8px; overflow:hidden }
+    #current-source { flex:1; min-height:80px; max-height:none }
+    #current-note { margin-top:8px }
+    #board,#image { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:white }
+    #status { margin-top:15px; color:#135f56; background:#e3f4ef; border-radius:8px; padding:10px 14px; overflow-wrap:anywhere }
+    #status.error { color:#a12624; background:#ffebe8 }
+    #status.busy { color:#284884; background:#e3ebfc }
+    .actions { margin-top:14px }
+    @media(max-width:850px){
+      .grid { grid-template-columns:1fr }
+      section { padding:12px }
+      .canvas { height:clamp(380px,58dvh,610px) }
+      .panel { height:560px }
+      [role="tab"] { padding:6px 16px }
+    }
+    #log-panel { margin-top:18px }
+    #calls { max-height:540px; overflow:auto; margin-top:12px }
+    #calls:empty::after { content:"暂无调用记录"; color:#53667e }
+    #calls details { border-top:1px solid #dce4ee }
+    #calls summary { cursor:pointer; padding:12px 0; font-size:14px }
+    #calls time { color:#53667e; margin-right:14px; font-variant-numeric:tabular-nums }
+    #calls summary span { float:right; font-size:13px }
+    #calls .failed { color:#a12624 }
+    #calls .ok { color:#116750 }
+    #calls .pair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:14px; padding:0 4px 16px }
+    #calls .pair > div { min-width:0 }
+    #calls pre { font-size:13px; max-height:300px; margin-top:6px }
+    #calls b { font-size:13px; color:#53667e }
+    @media(max-width:500px){ #calls summary span { display:block; float:none; margin-left:18px } }
+  </style>
+</head>
+<body>
+<main>
+  <a href="./index.html">← 示例与环境配置</a>
+  <header>
+    <h1>22 画板源码编辑 · 演示模式</h1>
+    <div class="row">
+      <button id="sample" disabled>恢复高线示例</button>
+      <button id="import" disabled>打开 .algeo</button>
+      <input id="file" type="file" accept=".algeo,.json" hidden>
+      <button id="save" class="primary" disabled>导出工程</button>
+    </div>
+  </header>
+  <div id="status" role="status" class="busy">正在连接演示画板…</div>
+  <div class="grid">
+    <section class="canvas" aria-label="画板主体">
+      <div class="row spread">
+        <div class="row"><h2 id="title">三角形的高</h2><small id="mode">交互演示</small></div>
+      </div>
+      <div id="stage"><div id="board"></div><img id="image" alt="当前页 PNG 预览" hidden></div>
+      <small id="hint"></small>
+    </section>
+    <section class="panel" aria-label="操作面板">
+      <div class="row spread panel-head">
+        <div role="tablist" aria-label="操作">
+          <button id="execute-tab" role="tab" aria-controls="execute-panel" aria-selected="true">执行</button>
+          <button id="check-tab" role="tab" aria-controls="check-panel" aria-selected="false" tabindex="-1">检查</button>
+          <button id="current-tab" role="tab" aria-controls="current-panel" aria-selected="false" tabindex="-1">获取当前</button>
+        </div>
+        <label class="page-control">目标页 <select id="page" disabled></select></label>
+      </div>
+      <fieldset id="tools" disabled>
+        <div id="execute-panel" role="tabpanel" aria-labelledby="execute-tab">
+          <label for="source">画板源码 · .source</label>
+          <textarea id="source" rows="13" spellcheck="false" wrap="off">mode 2d
+view_bounds (-2, 6, -1, 5, 90)
+def A := Point(0, 0)
+def B := Point(4, 0)
+def C := Point(?:=1, ?:=3)
+def AB := Segment(A, B)
+def AC := Segment(A, C)
+def BC := Segment(B, C)
+def baseLine := Line(A, B)
+def normalLine := PerpLine(baseLine, C)
+def H := Intersect(baseLine, normalLine, 1)
+def CH := Segment(C, H)
+label A := "A"
+label B := "B"
+label C := "C"
+label H := "H"</textarea>
+          <label for="style">样式 · .style</label>
+          <textarea id="style" rows="4" spellcheck="false">#baseLine, #normalLine { hidden: true; }
+#CH { color: #E35325; lineDash: dashed; lineWidth: 2; }
+#H:label { offsetY: 24; }</textarea>
+          <div class="row actions">
+            <button id="render">预览 PNG</button>
+            <button id="build" class="primary">构建并演示</button>
+          </div>
+        </div>
+        <div id="check-panel" role="tabpanel" aria-labelledby="check-tab" hidden>
+          <div class="row spread actions">
+            <h2>编译诊断</h2>
+            <button id="compile">检查源码</button>
+          </div>
+          <label for="commands">只读查询 · 每行一条</label>
+          <textarea id="commands" rows="3" spellcheck="false">eval CH.length
+eval H.x
+check_style #CH</textarea>
+          <div class="row actions"><button id="query" class="primary">执行查询</button></div>
+          <small>按源码初值执行 eval 和 check_style，不读取拖动后的状态。</small>
+          <h2 class="actions">检查结果</h2>
+          <pre id="output" aria-live="polite">编译诊断和查询结果将在这里显示。</pre>
+        </div>
+        <div id="current-panel" role="tabpanel" aria-labelledby="current-tab" hidden>
+          <div class="row actions"><button id="get-current">获取当前</button></div>
+          <small id="current-note">演示模式读取已加载的工程，拖动后的状态不会写入工程。</small>
+          <pre id="current-source" aria-live="polite">点击「获取当前」读取画板源码。</pre>
+        </div>
+      </fieldset>
+    </section>
+  </div>
+  <section id="log-panel" aria-labelledby="log-title">
+    <div class="row spread">
+      <h2 id="log-title">SDK 调用日志</h2>
+      <div class="row">
+        <small role="status" id="log-note"></small>
+        <button id="copy-log">复制日志</button>
+        <button id="clear-log">清空</button>
+      </div>
+    </div>
+    <small>最近 30 次调用，最新在前。点击展开输入和输出。日志包含工程源码，复制前请检查内容。</small>
+    <div id="calls"></div>
+  </section>
+</main>
+<script src="./assets/js/config.js?v=2"></script>
+<script type="module">
+  const $ = id => document.getElementById(id);
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function activateTab(selected) {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).hidden = !active;
+    }
+  }
+  tabs.forEach((tab, index) => {
+    tab.onclick = () => activateTab(tab);
+    tab.onkeydown = event => {
+      const target = { ArrowLeft:(index+tabs.length-1)%tabs.length, ArrowRight:(index+1)%tabs.length, Home:0, End:tabs.length-1 }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      activateTab(tabs[target]);
+      tabs[target].focus();
+    };
+  });
+  const log = $('calls');
+  function serialize(value) {
+    if (value === undefined) return 'undefined';
+    const json = JSON.stringify(value, (key, item) => {
+      if (/^(messages|authorization|accessToken|refreshToken|token|password)$/i.test(key)) return '[已省略]';
+      if (typeof item === 'string' && /^data:.*?;base64,/.test(item))
+        return '[已省略 Base64，' + item.length + ' 字符]';
+      return item;
+    }, 2);
+    return json.length > 64000 ? json.slice(0,64000) + '\n… 内容过长，已截断' : json;
+  }
+  function record(method, argument) {
+    const item = document.createElement('details');
+    item.innerHTML = '<summary><time></time><code></code><span></span></summary>' +
+      '<div class="pair"><div><b>输入</b><pre></pre></div><div><b>输出</b><pre>等待返回…</pre></div></div>';
+    const [request,response] = item.querySelectorAll('pre');
+    const badge = item.querySelector('span');
+    const started = performance.now();
+    item.querySelector('time').textContent = new Date().toLocaleTimeString('zh-CN',{hour12:false});
+    item.querySelector('code').textContent = method + '()';
+    request.textContent = argument === undefined ? '无参数' : serialize(argument);
+    badge.textContent = '调用中';
+    if (log.firstChild) log.firstChild.open = false;
+    item.open = true;
+    log.prepend(item);
+    if (log.children.length > 30) log.lastChild.remove();
+    log.scrollTop = 0;
+    $('log-note').textContent = '';
+    return (value, failed) => {
+      const ms = Math.round(performance.now() - started);
+      badge.textContent = (failed ? '失败' : '成功') + ' · ' + ms + ' ms';
+      badge.className = failed ? 'failed' : 'ok';
+      response.textContent = serialize(value);
+    };
+  }
+  async function trace(method, argument, execute) {
+    const finish = record(method, argument);
+    try {
+      const result = await execute(argument);
+      finish(method === 'AlgeoSdk.create' ? {mode:argument.mode, sourceAvailable:!!result.source} : result,
+        result?.success === false);
+      return result;
+    } catch (error) {
+      finish({code:error.code, message:error.message, details:error.details}, true);
+      throw error;
+    }
+  }
+  $('clear-log').onclick = () => {
+    log.replaceChildren();
+    $('log-note').textContent = '';
+  };
+  $('copy-log').onclick = async () => {
+    if (!log.children.length) return;
+    const text = Array.from(log.children, item => {
+      const title = Array.from(item.querySelector('summary').children, node => node.textContent).join('  ');
+      const [input,output] = item.querySelectorAll('pre');
+      return title + '\n输入\n' + input.textContent + '\n输出\n' + output.textContent;
+    }).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      $('log-note').textContent = '已复制';
+    } catch {
+      $('log-note').textContent = '无法访问剪贴板，请展开记录后手动复制';
+    }
+  };
+  const sample = {source: $('source').value, style: $('style').value};
+  const editing = new URLSearchParams(location.search).get('mode') === 'editor';
+  if (editing) {
+    document.querySelector('h1').textContent = '22 画板源码编辑 · 编辑模式';
+    document.title = '22 画板源码编辑 · 编辑模式 · Algeo SDK';
+    $('sample').textContent = '重建空白实例';
+    $('import').textContent = '打开本地实例';
+    $('build').textContent = '构建并应用';
+    $('current-note').hidden = true;
+  }
+  let sdk, board, presentationContent, filename;
+  function status(message, kind = '') {
+    $('status').className = kind;
+    $('status').textContent = message;
+  }
+  function show(result) {
+    $('output').textContent = JSON.stringify(result, null, 2);
+  }
+  async function run(task) {
+    const controls = ['tools', 'page', 'import', 'sample', 'save'];
+    controls.forEach(id => $(id).disabled = true);
+    status('处理中…', 'busy');
+    try {
+      await task();
+    } catch (error) {
+      status((error.code ? error.code + ' · ' : '') + error.message, 'error');
+    } finally {
+      controls.forEach(id => $(id).disabled = !board);
+      $('sample').disabled = !sdk;
+      $('import').disabled = !sdk;
+      $('save').disabled = !board || (!editing && !presentationContent);
+    }
+  }
+  function check(result) {
+    if (result.success) return true;
+    show(result);
+    status('执行报错，请查看「检查」或下方调用日志。', 'error');
+    return false;
+  }
+  async function readSource() {
+    const content = editing ? undefined : presentationContent;
+    return trace('board.source.open', content, value => board.source.open(value));
+  }
+  function updatePageOptions(pages, index = Number($('page').value)) {
+    $('page').replaceChildren(...pages.map((page, i) => new Option('第 ' + page.page + ' 页', i)));
+    $('page').selectedIndex = Math.max(0, Math.min(index, pages.length - 1));
+  }
+  async function executionInput() {
+    const index = Number($('page').value);
+    const workspace = await readSource();
+    updatePageOptions(workspace.pages, index);
+    const page = workspace.pages[index];
+    if (!page) throw new Error('目标页已变化，请重新选择页码');
+    Object.assign(page, {source: $('source').value, style: $('style').value});
+    return {workspace, input: {workspaceId: workspace.workspaceId, ...page}};
+  }
+  function showBoard(title = filename || (editing ? '当前画板' : '三角形的高')) {
+    $('image').hidden = true;
+    $('title').textContent = title;
+    $('mode').textContent = editing ? '编辑画板' : '交互演示';
+    $('hint').textContent = '';
+    $('current-source').textContent = '点击「获取当前」读取画板源码。';
+  }
+  async function createBoard() {
+    if (board) {
+      await trace('board.destroy', undefined, () => board.destroy());
+      board = undefined;
+    }
+    const {baseUrl, appId} = window.ALGEO_CONFIG;
+    const options = editing
+      ? {baseUrl,mode:'editor',editor:{auth:{appId}}}
+      : {baseUrl,mode:'presentation',presentation:{auth:{appId}}};
+    const instance = await trace('AlgeoSdk.create', options, config => sdk.create($('board'), config));
+    if (!instance.source) {
+      await instance.destroy();
+      throw new Error('当前 SDK 缺少 board.source');
+    }
+    board = instance;
+  }
+  async function openLocal(content, localName) {
+    if (!board) await createBoard();
+    if (editing) {
+      await trace('board.document.loadContent', content, value => board.document.loadContent(value));
+    } else {
+      await trace('board.loadFile', content, value => board.loadFile(value));
+      presentationContent = content;
+    }
+    filename = localName;
+    showBoard();
+    updatePageOptions((await readSource()).pages, 0);
+    status('已打开本地工程。');
+  }
+  async function build(workspace, pageIndex) {
+    const {workspaceId, pages} = workspace;
+    const result = await trace('board.source.build', {workspaceId, pages}, value => board.source.build(value));
+    if (!check(result)) return;
+    if (editing) {
+      if (pageIndex !== board.slides.getCurrentIndex()) {
+        await trace('board.slides.switchTo', pageIndex, value => board.slides.switchTo(value));
+      }
+    } else {
+      await trace('board.loadFile', result.content, value => board.loadFile(value));
+      presentationContent = result.content;
+      if (pageIndex > 0) await trace('board.switchSlide', pageIndex, value => board.switchSlide(value));
+    }
+    showBoard();
+    status(editing ? '已构建并应用到编辑画板。' : '已构建并载入演示画板。');
+  }
+  async function resetBoard() {
+    if (editing) {
+      await createBoard();
+      filename = '';
+      showBoard('空白实例');
+      updatePageOptions((await readSource()).pages, 0);
+      status('已重建空白编辑实例。');
+      return;
+    }
+    if (!board) await createBoard();
+    const workspace = await trace('board.source.open', undefined, () => board.source.open());
+    Object.assign(workspace.pages[0], sample);
+    filename = '';
+    updatePageOptions(workspace.pages, 0);
+    await build(workspace, 0);
+  }
+  $('get-current').onclick = () => run(async () => {
+    $('image').hidden = true;
+    $('mode').textContent = editing ? '编辑画板' : '交互演示';
+    $('hint').textContent = '';
+    $('current-source').textContent = '正在读取画板源码…';
+    try {
+      const {pageCount, pages} = await readSource();
+      updatePageOptions(pages);
+      $('current-source').textContent = JSON.stringify({pageCount, pages}, null, 2);
+      status('已获取 ' + pageCount + ' 页源码。');
+    } catch (error) {
+      $('current-source').textContent = '读取失败，请查看下方调用日志。';
+      throw error;
+    }
+  });
+  $('compile').onclick = () => run(async () => {
+    const {input} = await executionInput();
+    const result = await trace('board.source.compile', input, value => board.source.compile(value));
+    show(result);
+    if (check(result)) status('当前页编译通过。');
+  });
+  $('query').onclick = () => run(async () => {
+    const commands = $('commands').value.split('\n').map(line => line.trim()).filter(Boolean);
+    if (!commands.length) return status('请输入 eval 或 check_style 查询。','error');
+    const {input} = await executionInput();
+    const result = await trace('board.source.query', {...input,commands}, value => board.source.query(value));
+    show(result);
+    if (check(result)) status('完成 ' + result.results.length + ' 条查询。');
+  });
+  $('render').onclick = () => run(async () => {
+    const {input} = await executionInput();
+    const result = await trace('board.source.render', {...input,format:'png'}, value => board.source.render(value));
+    if (!check(result)) return;
+    const {width,height,dataUrl} = result.image;
+    $('image').src = dataUrl;
+    $('image').hidden = false;
+    $('mode').textContent = 'PNG 预览 · 第 ' + input.page + ' 页';
+    $('hint').textContent = width + ' × ' + height;
+    if (result.diagnostics?.length) show(result.diagnostics);
+    status('已渲染执行区内容。点击「获取当前」可返回画板并读取源码。');
+  });
+  $('build').onclick = () => run(async () => {
+    const {workspace, input} = await executionInput();
+    await build(workspace, input.page - 1);
+  });
+  $('save').onclick = () => run(async () => {
+    const content = editing
+      ? await trace('board.document.getContent', undefined, () => board.document.getContent())
+      : presentationContent;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(content)], {type:'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (filename || (editing ? '画板' : '三角形的高')).replace(/\.(algeo|json)$/i,'') + '-导出.algeo';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    status('已生成工程并请求下载。');
+  });
+  $('sample').onclick = () => run(resetBoard);
+  $('import').onclick = () => $('file').click();
+  $('file').onchange = () => {
+    const file = $('file').files[0];
+    $('file').value = '';
+    if (file) return run(async () => openLocal(JSON.parse(await file.text()), file.name));
+  };
+  await run(async () => {
+    sdk = await window.ALGEO_CONFIG_API.loadSdk();
+    await resetBoard();
+  });
+</script>
+</body>
+</html>

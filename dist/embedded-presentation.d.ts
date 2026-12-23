@@ -1,7 +1,10 @@
+import type { SourceApi } from './source';
 import { EmbeddedTarget } from './embedded-target';
 import { AlgeoError, type AlgeoPresentationCreateOptions, type EmbeddedPresentationEventListenerMap, type EmbeddedPresentationEventMap, type EmbeddedPresentationEventName, type FileContentInput, type GetSlideCountResult, type LoadFileResult, type LoadShareByIdResult, type PresentationModeApi, type PresentationPlaybackResult, type ReplResult, type SwitchSlideResult } from './shared';
 export declare class EmbeddedPresentation extends EmbeddedTarget<EmbeddedPresentationEventMap, EmbeddedPresentationEventName, EmbeddedPresentationEventListenerMap> {
     readonly mode: PresentationModeApi;
+    readonly source: SourceApi;
+    private sourceRequest;
     private appId;
     private whitelistCheck?;
     private whitelistError?;

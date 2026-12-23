@@ -1,3 +1,4 @@
+import type { SourceApi } from './source';
 import { EmbeddedTarget } from './embedded-target';
 import {
   AlgeoError,
@@ -25,6 +26,19 @@ export class EmbeddedPresentation extends EmbeddedTarget<
   EmbeddedPresentationEventListenerMap
 > {
   readonly mode: PresentationModeApi;
+
+  readonly source: SourceApi = {
+    open: content => this.sourceRequest('open', { content }),
+    compile: input => this.sourceRequest('compile', input),
+    query: input => this.sourceRequest('query', input),
+    render: input => this.sourceRequest('render', input),
+    build: input => this.sourceRequest('build', input),
+  };
+
+  private async sourceRequest<T>(operation: keyof SourceApi, input: object): Promise<T> {
+    await this.ensureMethodAccess('source.' + operation);
+    return this.post<T>('sourceEdit', { operation, input });
+  }
 
   private appId = '';
   private whitelistCheck?: Promise<void>;

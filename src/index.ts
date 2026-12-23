@@ -94,6 +94,7 @@ export type {
   SaveEvent,
 } from './shared';
 
+export type * from './source';
 export { EmbeddedPresentation } from './embedded-presentation';
 export { EmbeddedEditor } from './embedded-editor';
 export {
